@@ -178,16 +178,22 @@ notes.
   failure; KYCN41WW fixes Fn-key combinations; KYCN43WW has CVE fixes and EC
   fan-table tuning during Modern Standby.
 
-## 8. Suspend — not tested; known kernel 7.3 regression
+## 8. Suspend — manual suspend verified; lid-triggered untested
 
 - Only `s2idle` is available.
+- Manual `systemctl suspend -i` on kernel 7.3.9 was verified on 2026-12-22:
+  s2idle entered/exited (~5.6 s total), `amd_pmc` printed "Delaying suspend by
+  2.5s to avoid platform bug", the known harmless SNTM ACPI error appeared,
+  and the user reported perfect resume (keyboard/touchpad working). `-i` was
+  only needed because Orca held a userspace sleep inhibitor; the call also
+  needs an active session for polkit.
 - Sibling 16ABR8 firmware issue: keyboard/lid stop working after s2idle;
   workarounds `i8042.nopnp` and an `amd_pmc` suspend delay. `i8042.nopnp` is
   already on this command line (`linux618` 6.18.68 is installed as fallback).
-- New report for 15ABR8 (`amd_pmc-ideapad#5`): on kernel 7.3.8 with BIOS
-  KYCN43WW and the upstream 2.5 s delay active, manual suspend works but
-  lid-triggered suspend leaves the internal keyboard dead; kernel 6.18.68 LTS
-  works. Do not test suspend unattended; test in a TTY with a reboot plan.
+- Report for 15ABR8 (`amd_pmc-ideapad#5`): on kernel 7.3.8 with BIOS KYCN43WW,
+  manual suspend worked but lid-triggered suspend left the keyboard dead;
+  kernel 6.18.68 LTS worked. Lid-triggered suspend was not tested on this unit
+  in this session; test it with a reboot plan.
 - Touchscreen wake-GPIO quirk for 82XM (`GTCH7503:00@10`, mainline commit
   `8d37f20173a2`) applies to touchscreen SKUs; this unit is non-touch.
 

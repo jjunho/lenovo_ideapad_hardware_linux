@@ -348,8 +348,15 @@ ACPI AC-adapter missing-uevent regression does not affect this unit/BIOS.
 
 ## Suspend
 
-`/sys/power/mem_sleep` is `[s2idle]` only. Suspend was **not tested**. Known
-reports for the 15ABR8 family: keyboard/lid firmware bug worked around by
+`/sys/power/mem_sleep` is `[s2idle]` only. **Manual suspend verified
+working on 2026-12-22** (`systemctl suspend -i`; `-i` was needed only to skip
+Orca's userspace sleep inhibitor). Journal: `PM: suspend entry (s2idle)`,
+`amd_pmc AMDI0005:00: Delaying suspend by 2.5s to avoid platform bug`, the
+known harmless `ACPI BIOS Error ... LPCB.EC0.SNTM AE_NOT_FOUND`, then
+`PM: suspend exit` ~5.6 s later. The user reported a perfect resume with
+keyboard/touchpad working. Lid-triggered suspend was not tested separately.
+
+Known reports for the 15ABR8 family: keyboard/lid firmware bug worked around by
 `i8042.nopnp` + `amd_pmc` suspend delay; and a later regression on kernel 7.3.x
 where lid-triggered s2idle kills the keyboard even with the upstream delay
 (`DanielGibson/amd_pmc-ideapad#5`, BIOS KYCN43WW, kernel 7.3.8; 6.18.68 LTS
