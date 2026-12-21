@@ -1,156 +1,187 @@
 # Missing and unverified controls
 
-Each item separates what was measured from what is still a lead. Nothing on the
-machine was changed during the baseline.
+Status after the 2026-12-21 root-assisted session. Verified facts, inferences
+and remaining leads are kept separate. Nothing was changed permanently; every
+tested write was restored.
 
-## 1. USB-C PD / Type-C control (UCSI) — missing
+## 1. USB-C PD / Type-C control (UCSI) — missing; firmware lead
 
-**Verified evidence**
+**Verified**
 
 - `ucsi_acpi USBC000:00: error -ECOMM: PPM init failed` at boot.
-- `/sys/class/typec/` is empty; no Type-C port/partner/Power Delivery objects.
-- `i2c i2c-8: SMBus Timeout! Failed reset ...` occurs about 0.7 s before the
-  UCSI failure on the PIIX4 SMBus port 0.
-- ACPI device `USBC000:00` exists (`/sys/bus/acpi/devices/USBC000:00`).
+  `-ECOMM` is `UCSI_ERROR_CC_COMMUNICATION_ERR` from `UCSI_GET_ERROR_STATUS`
+  after a UCSI command failed during `ucsi_init()`. The PPM-reset error path
+  would have logged "failed to reset PPM!", so the failing command is later in
+  init.
+- `/sys/class/typec/` is empty; the UCSI driver unbinds/does not register a
+  port.
+- SSDT `UsbCTabl` defines `USBC000` (`UBTC`) with `_DSM` UUID
+  `6f8398c2-7ca4-11e4-ad36-631042b5008f` translating CTL/MGO/MGI/CCI registers
+  at `0xCCC37000` to an EC mailbox (EC offsets `0x60…0x84`, shared memory
+  `0xFE00D460`). The `_DSM` evaluation itself succeeds.
+- `i2c i2c-8: SMBus Timeout! Failed reset ...` also appears ~0.7 s before the
+  UCSI error (i2c-8 = PIIX4 SMBus port 0 at `0x0b00`); relation not proven.
+- Test unit BIOS KYCN31WW / EC 1.31 (2024-03). Lenovo release notes: KYCN31WW
+  "Fix UCSI PPM Reset issue"; KYCN32WW EC "Add ITE PD support follow LNV
+  requirement"; KYCN43WW (2026-10-23) is the latest package found. Newer EC
+  firmware is the main lead.
 
-**Why it matters**
+**Remaining reconstruction steps (need new authority or a supervised reboot)**
 
-The Lenovo PSREF spec lists one USB-C 3.2 Gen 1 port supporting data, USB PD
-45–65 W and DisplayPort 1.2. Without a working UCSI PPM, the kernel cannot
-negotiate PD/role-switch/alternate modes.
+- Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
+  adapter. This distinguishes a firmware/control failure from an OS-only one.
+- Re-probe UCSI with dynamic debug on `ucsi_acpi`/`typec_ucsi` (requires
+  rebinding or a reboot; not possible with the overnight helper surface).
+- Compare with the newer BIOS/EC after a supervised update (see §7).
+- Check whether `ucsi_acpi` reload alone lets PPM init succeed after boot
+  (common workaround on other Lenovo systems; untested).
 
-**Reconstruction leads (not yet done)**
+## 2. Fan mode and fan telemetry — `fan_mode` unusable; RPM readable from EC RAM
 
-- Dump ACPI tables and disassemble `USBC000` (`_DSM`, `_CRS`, related SSDT) to
-  see what the PPM call expects; compare with the working SMBus path.
-- Find the Windows driver package for USBC000 (AMD/Lenovo UCSI or USB4 stack)
-  and compare its ACPI/EC sequence with the Linux `ucsi_acpi` driver.
-- Check whether a newer Lenovo BIOS/EC update (current KYCN31WW, 2024-03-18)
-  fixes the PPM init or the i2c-8 timeout.
-- Test the physical port: does USB-C data work? Does charging via USB-C work?
-  Does a DP adapter work? (Separate from software control.)
-- Root/ACPI dump is required; see the safety note in `AGENTS.md`.
+**Verified**
 
-## 2. Fan mode and fan telemetry — anomalous
-
-**Verified evidence**
-
-- `VPC2004:00/fan_mode` reads `133`.
-- The kernel ABI documents four modes for this attribute: `0` Super Silent,
-  `1` Standard, `2` Dust Cleaning, `4` Efficient Thermal Dissipation. The
-  upstream `fan_mode_store` accepts `0..4` except `3`.
-- The attribute appears because `read_ec_data(VPCCMD_R_FAN)` succeeded; the
-  driver has no semantics for the value `133`.
-- No fan tachometer/RPM in `/sys/class/hwmon`.
+- `VPC2004:00/fan_mode` returns `133` (`0x85`) constantly, idle and under load.
+  The kernel ABI documents `0..4`; the EC's VPC command `0x2B` leaves
+  `VDAT=0x85` and never changes with profile/load. Writing it was **not**
+  tested because the driver rejects restoring `0x85` (`fan_mode_store` accepts
+  only 0,1,2,4) — no safe restore point via that interface.
+- The real fan value is `FANS` at EC RAM offset `0x06` (DSDT `ERAX` field,
+  readable via `ec_sys write_support=0` and `scripts/ec-parse.py`). Under a
+  25 s CPU load: `FANS` 26→38, `CPUT` 49→82 °C; idle afterwards 33 then
+  decayed. Unit unknown (cooling level or ~100-RPM units; not calibrated).
+- No hwmon fan input exists; `sensors` shows only temperatures/power.
+- Thermal profile control already works through DYTC (`platform_profile`), with
+  EC `SPMO`/`FCMO` = 2/2 low-power, 0/0 balanced, 1/1 performance.
 
 **Reconstruction leads**
 
-- Read `/sys/kernel/debug/ideapad/status` and `cfg` as root (raw CFG/HALS/GBMD
-  values and feature flags), then test writing `0`, `1`, `2`, `4` to
-  `fan_mode` with a restore value and observe behavior/readback.
-- Disassemble the DSDT/EC methods around `VPC0` and opcode `0x2B` to decode what
-  the EC returns (`133 = 0x85` looks like a bitfield/speed value, not a mode).
-- If the EC exposes fan speed, add a hwmon/EC readout or a small helper; if
-  `fan_mode` cannot work on this model, propose a kernel quirk hiding it.
-- Thermal management through `platform_profile` (DYTC) already works; this gap
-  is the raw fan-mode attribute and telemetry, not the Fn+Q/performance profile.
+- A small hwmon driver or userspace exporter could expose `FANS`/`CPUT` (the
+  byte is available through the ACPI EC interface / `ec_read`; a proper kernel
+  patch needs compile/load authority).
+- Propose a kernel quirk hiding or fixing the legacy `fan_mode` attribute on
+  this EC generation, or document that it is not a fan control.
+- Manual fan-mode control does not appear to exist in the vendor ACPI/WMI
+  tables; Windows ITS uses the same DYTC profiles. No manual override is worth
+  building without evidence.
 
-## 3. Touchpad EC toggle — unverified
+## 3. Touchpad EC toggle — attribute verified; physical effect unverified
 
-- The `touchpad` sysfs attribute is hidden unless the module is loaded with
-  `ideapad_laptop.touchpad_ctrl_via_ec=1`.
-- The WMI keymap in `ideapad-laptop` maps touchpad toggle (`0x29` →
-  `KEY_TOUCHPAD_TOGGLE`); whether the physical Fn key on this keyboard sends it
-  and whether the EC actually disables the touchpad is untested.
-- Test: enable the parameter, read/write `touchpad`, press the Fn toggle (if
-  present), check `libinput`/GNOME behavior. Record the result.
+- Loading `ideapad_laptop.touchpad_ctrl_via_ec=1` exposes
+  `VPC2004:00/touchpad`; read returns `1`, writes `0`/`1` read back correctly.
+- Reloading the module with the parameter works (`reload-ideapad touchpad`),
+  and reloading without it restores the default attribute set.
+- Whether the EC actually disables the touchpad (or just its LED/status bit)
+  was not tested: it needs a finger on the touchpad or the Fn toggle key.
+- Caveat: reloading `ideapad_laptop` re-registers rfkill and caused a brief
+  NetworkManager Wi-Fi deauthentication (it reconnected). For permanent use,
+  add `options ideapad_laptop touchpad_ctrl_via_ec=1` via `modprobe.d` and
+  reboot deliberately.
 
-## 4. Keyboard backlight — not available on this unit
+## 4. Keyboard backlight — closed as absent on this SKU
 
-- `ideapad_acpi VPC2004:00: Keyboard backlight control not available`.
-- No `platform::kbd_backlight` LED. The driver only registers it when the EC
-  HALS bit `HALS_KBD_BL_SUPPORT_BIT` is set or `KBLC` reports a supported type.
-- PSREF lists both "LED backlight" and "Non-backlight" keyboard options, so
-  this is probably the SKU without backlight.
-- Check physically: are the keys backlit / does Fn+Space do anything? If the
-  unit *does* have a backlight, reverse-engineering the EC HALS/KBLC path is
-  needed; if not, close the item as hardware-absent.
+- DSDT `HALS` never sets bit 4 (`HALS_KBD_BL_SUPPORT_BIT`); bit 5 state is 0;
+  `KBLC` method is absent; `ideapad_acpi` logs "Keyboard backlight control not
+  available"; no `platform::kbd_backlight` LED.
+- PSREF lists both backlit and non-backlit keyboards; this unit is the
+  non-backlit option. No driver work applies to this SKU.
 
-## 5. GNOME/desktop exposure of existing sysfs controls
+## 5. GNOME/desktop exposure
 
-**Already exposed by GNOME/UPower**
+**Verified working**
 
-- Power Mode: low-power / balanced / performance via power-profiles-daemon
-  (`platform_profile`) — verified through `powerprofilesctl`.
-- Battery Charging: `gnome-control-center` 51.2.1 has the
-  `Maximize Charge` / `Preserve Battery Health` UI backed by UPower's
-  `ChargeThreshold*` properties (UPower reports support); not visually opened
-  in the baseline. Writing Fast/Standard/Long_Life through `charge_types`
-  should be verified (driver keeps rapid-charge and conservation mutually
-  exclusive).
+- Battery charging modes: `charge_types` transitions verified
+  (`Long_Life ↔ Standard ↔ Fast`), UPower reports threshold support, and
+  gnome-control-center 51.2.1 ships the Battery Charging UI. Panel not opened
+  visually.
+- Power Mode: power-profiles-daemon switches `platform_profile` and the EC
+  thermal fields (`SPMO`/`FCMO`) correctly.
+- `fn_lock` (with LED), `usb_charging`, `camera_power`: writes and readback
+  verified (values restored).
 
-**No desktop UI**
+**Still only in sysfs / no UI**
 
-- `fn_lock`, `usb_charging`, `camera_power` (sysfs root-only), `fan_mode`, and
-  the `thinklmi` BIOS attributes have no GNOME Settings page.
-- Possible reconstructions: a small CLI/helper or a GNOME Quick Settings
-  extension; polkit/udev rules so the active user can write the attributes
-  after the interfaces are verified. `thinklmi` is already a generic
-  firmware-attributes interface and may be enough for BIOS-level switches
-  (`HotkeyMode`, `FoolProofFnCtrl`, `AlwaysOnUsb`, `SecureBoot`, ...).
+- `fn_lock`, `usb_charging`, `camera_power` (root-only sysfs), fan telemetry,
+  and the ThinkLMI BIOS attributes have no GNOME Settings page.
+- Possible reconstruction: a small CLI or GNOME Quick Settings extension, plus
+  polkit/udev rules for the verified attributes. `thinklmi` already provides
+  the generic firmware-attributes interface for BIOS switches.
+- `thinklmi` values are read; writes were not attempted (may require BIOS
+  password/reboot).
 
-## 6. Lenovo Windows driver list — not retrieved yet
+## 6. Lenovo driver inventory — retrieved via search snippets
 
-- Canonical Lenovo page for the model:
-  `https://pcsupport.lenovo.com/us/en/products/laptops-and-netbooks/ideapad-s-series-netbooks/slim-3-15abr8/82xm/82xm0088rk/downloads/driver-list`
-- Requests from this network returned HTTP 403 (Akamai "Access Denied") for
-  `pcsupport.lenovo.com`, `support.lenovo.com`, regional paths, the v4 API, and
-  a reader proxy. A browser session on another network may work.
-- Search results also mention disk images ("Lenovo Ubuntu OEM image") for some
-  Lenovo platforms; not checked against 82XM.
-- Next step: inventory the Windows driver list (BIOS/EC, audio, chipset, GPU,
-  Wi-Fi/BT, card reader, camera, Lenovo Vantage/hotkey/power packages), match
-  each to the in-kernel driver or missing feature, and extract ACPI/WMI calls
-  from the Lenovo packages where relevant (not yet done).
+The official driver pages still return HTTP 403 from this network, but the
+model's Windows driver list was reconstructed from search-engine snippets of
+those pages and a third-party index. See
+[`windows-drivers.md`](windows-drivers.md) for package IDs, versions and the
+Linux mapping. Remaining gaps: Lenovo Vantage/PC Manager itself and dedicated
+hotkey/energy packages were not retrieved as installers; their ACPI/WMI
+interfaces are already implemented in the kernel drivers listed there.
 
-## 7. Firmware / BIOS updates — unverified
+## 7. Firmware / BIOS updates — newer BIOS exists; not flashed
 
-- `fwupdmgr get-updates` offers no updates; the LVFS device query returned 403.
-- Lenovo delivers BIOS updates through a Windows utility or bootable image for
-  IdeaPads; whether the current BIOS (KYCN31WW, 2024-03-18) is the latest is
-  unknown.
-- Reconstruction lead: obtain the vendor BIOS package, check the release
-  notes/EC changes, and see whether it can be applied from Linux (capsule/ESP
-  update or manual UEFI flashing) with a recoverable plan.
+- Installed: KYCN31WW (2024-03-18), EC 1.31.
+- Latest direct package found:
+  `https://download.lenovo.com/consumer/mobiles/kycn43ww.exe`
+  (KYCN43WW, 2026-10-23; verified HTTP 200; Windows flasher plus
+  `Rfs/Fw/IdeaPad/bios.cap`).
+- `fwupdmgr get-updates` offers nothing; vendor package must be applied from
+  Windows or via a supervised UEFI capsule procedure (untested, risky; a failed
+  flash is not recoverable in software).
+- KYCN32WW notes add "ITE PD support" in EC — directly relevant to the UCSI
+  failure; KYCN41WW fixes Fn-key combinations; KYCN43WW has CVE fixes and EC
+  fan-table tuning during Modern Standby.
 
-## 8. Suspend — not tested; known sibling issue
+## 8. Suspend — not tested; known kernel 7.3 regression
 
 - Only `s2idle` is available.
-- A 2026 report for the 16ABR8 sibling describes a firmware bug where keyboard
-  and lid switch stop working after s2idle; `i8042.nopnp` and an `amd_pmc`
-  suspend delay are the documented workarounds. On this 15ABR8, `i8042.nopnp`
-  is already present, and the amd_pmc delay is not confirmed as needed.
-- Do not trigger suspend on a work session without a reboot plan; test only
-  when asked.
+- Sibling 16ABR8 firmware issue: keyboard/lid stop working after s2idle;
+  workarounds `i8042.nopnp` and an `amd_pmc` suspend delay. `i8042.nopnp` is
+  already on this command line (`linux618` 6.18.68 is installed as fallback).
+- New report for 15ABR8 (`amd_pmc-ideapad#5`): on kernel 7.3.8 with BIOS
+  KYCN43WW and the upstream 2.5 s delay active, manual suspend works but
+  lid-triggered suspend leaves the internal keyboard dead; kernel 6.18.68 LTS
+  works. Do not test suspend unattended; test in a TTY with a reboot plan.
+- Touchscreen wake-GPIO quirk for 82XM (`GTCH7503:00@10`, mainline commit
+  `8d37f20173a2`) applies to touchscreen SKUs; this unit is non-touch.
 
-## 9. Unbound WMI devices — candidate reverse-engineering surface
+## 9. Unbound WMI interfaces — mapped, not blocking
 
-Nine WMI devices have no driver bound (GUIDs in `docs/state.md`). They may
-belong to Lenovo services (hotkey utilities, battery/EC, camera, etc.) or be
-unused. Decoding their ACPI `_DSM`/WMI mappings is a way to find vendor
-functions that have no Linux interface yet. This is exploratory; check whether
-each GUID already has a known driver/mainline user before writing anything.
+- WMI1 GUIDs `98479A64…`, `6A4B54EF…`, `74F1EBB6…`, `7EEF04FF…`, `8ADB159E…`,
+  `2651D9FD…`, `7364651A…` are Lenovo BIOS WMI methods `WMA1`…`WMA7` (same
+  `ITEM`/`VSEL` BIOS-setting table of ~38 entries). ThinkLMI covers the main
+  subset; unbound GUIDs are unused by Linux. Hidden ITEM entries include
+  FastBoot, ESATABoot, camera/microphone/Bluetooth/USBPort toggles, etc.;
+  exposing them would need a dedicated WMI driver and is optional.
+- WMI4 `C3A03776-51AC-49AA-AD0F-F2F7D62C3F3C` exposes battery maker/HwId/date
+  (cosmetic; kernel battery sysfs already has model/manufacturer).
+- No missing hardware control was found behind these interfaces.
+
+## 10. Audio — mic quirk present; speaker tuning missing
+
+- Upstream `snd_hda_codec_realtek` has `ALC269_FIXUP_LIMIT_INT_MIC_BOOST` for
+  subsystem `17aa:3862` ("Lenovo IdeaPad Slim 3 15ABR8"); mixer shows Internal
+  Mic Boost limited to 0–1.
+- Speakers are flat vs Windows Dolby Access processing (community request
+  `linux-thinkpad-speaker-improvements#20`). No Linux tuning profile exists;
+  reconstruction would be an audio UCM/EQ effort, not a hardware control.
+
+## 11. ACPI AC-adapter uevents on kernel 7.3 — watch item
+
+A kernel 7.3 regression was reported for ACPI `ACPI0003` adapters: `/online`
+changes on unplug but no `change` uevent is emitted, so UPower stays on AC.
+Not tested on this unit (it stayed plugged in); verify when unplugging on
+battery, and report/backport if reproduced.
 
 ## Already provided — not gaps
 
-- **Power profiles** via DYTC v4 (`ideapad_laptop.allow_v4_dytc=1`) with GNOME
-  Power Mode; Fn+Q handling is present in `ideapad_wmi` (key not exercised).
-- **Battery modes**: `charge_types` = `Fast Standard [Long_Life]`; conservation
-  and rapid charge are mutually exclusive in the driver; UPower reports
-  threshold support. Toggling was not exercised in the baseline.
-- **Exposed controls**: Fn Lock (`fn_lock` + `platform::fnlock` LED), camera
-  power, USB always-on charging, rfkill for Wi-Fi/BT, backlight, lid and power
-  button, touchpad, Wi-Fi/BT/audio/webcam/card reader, TPM. These read back
-  sane values; writes and key presses were not exercised one by one.
-- **Sensors**: temperatures/power for CPU, GPU, NVMe, ACPI; **no fan RPM**
-  (tracked above).
+- **Power profiles** via DYTC v4/v5 (`ideapad_laptop` + power-profiles-daemon):
+  verified low-power/balanced/performance and EC SPMO/FCMO values. Fn+Q handling
+  is in `ideapad_wmi` (key not pressed in this session).
+- **Battery modes**: verified transitions; conservation and rapid charge are
+  mutually exclusive in the driver.
+- **Exposed controls**: Fn Lock + LED, camera power, USB always-on charging,
+  rfkill for Wi-Fi/BT, backlight, lid/power button, touchpad, Wi-Fi/BT/audio/
+  webcam/card reader, TPM.
+- **Sensors**: CPU/GPU/NVMe/ACPI temperatures and power; fan speed only via EC
+  RAM (`FANS`), see §2.
