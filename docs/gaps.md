@@ -41,19 +41,20 @@ tested write was restored.
   on that command right after a successful PPM reset. A manual debugfs
   `PPM_RESET` (0x01) returned a write error through the helper and did not
   change the error status or make `SET_NOTIFICATION_ENABLE` succeed.
-- Physical USB-C charger test: with the USB-C charger connected, unplugging
-  the round-tip adapter for ~10 s left the laptop powered (`BAT0` Not charging,
-  `power_now=0`, `ADP0` online); an earlier unplug without USB-C charger showed
-  `Discharging` at ~4.9 W. With charge type `Standard`, ~15 s on USB-C alone
-  kept `BAT0` Charging at ~8 W (vs ~35 W on round-tip) and energy kept rising.
-  So USB-C PD power and battery charging work in firmware/EC independent of
-  Linux UCSI; `/sys/class/typec` remains empty and Linux cannot show/control
-  PD roles or alt-modes. USB-C data is also verified: a Samsung phone in MTP
-  mode enumerated as USB device `04e8:6860` on bus 1 (`SAMSUNG_Android`,
-  `cdc_acm`). DisplayPort alt-mode is still untested; the owner reports
-  regularly using a second monitor over HDMI at home (DRM has `HDMI-A-1` and
-  `DP-1` connectors in addition to `eDP-1`). Linux UCSI visibility / control
-  remains the gap.
+- Physical USB-C charger test: clean review with only the USB-C charger
+  connected (round-tip physically out), charge type `Standard`, 40 samples
+  over 20 s: `BAT0` stayed `Charging` at 9.1–9.5 W and `energy_now` rose
+  34.85→34.90 Wh (+0.05 Wh ≈ 9 W); `Long_Life` restored afterwards. An earlier
+  round-tip unplug without USB-C charger showed `Discharging` at ~4.9 W and
+  one with USB-C connected kept `BAT0` at Not charging/power 0 (system powered
+  by USB-C). So USB-C PD power and battery charging work in firmware/EC
+  independent of Linux UCSI; `/sys/class/typec` remains empty and Linux cannot
+  show/control PD roles or alt-modes. USB-C data is also verified: a Samsung
+  phone in MTP mode enumerated as USB device `04e8:6860` on bus 1
+  (`SAMSUNG_Android`, `cdc_acm`). DisplayPort alt-mode is still untested; the
+  owner reports regularly using a second monitor over HDMI at home (DRM has
+  `HDMI-A-1` and `DP-1` connectors in addition to `eDP-1`). Linux UCSI
+  visibility / control remains the gap.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
 - Compare with the newer BIOS/EC after a supervised update (see §7).

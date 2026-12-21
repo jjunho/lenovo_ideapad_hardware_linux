@@ -312,13 +312,14 @@ hardware id / manufacture date via `WQAD`.
 - **USB-C charger**: with the USB-C charger connected, unplugging the round-tip
   adapter for ~10 s left `BAT0` at `Not charging` / `power_now=0` and `ADP0`
   online; the laptop stayed powered. The earlier unplug test *without* a USB-C
-  charger showed `Discharging` at ~4.9 W. With charge type set to `Standard`,
-  another ~15 s run on USB-C alone kept `BAT0` `Charging` at ~8 W (`power_now`
-  ~8 W vs ~35 W on the round-tip adapter) and `energy_now` kept rising; then
-  `Long_Life` was restored. So the USB-C charger supplies power and charges the
-  battery at firmware/EC level even though Linux UCSI init fails:
-  `/sys/class/typec` stays empty and Linux cannot report PD roles/alt-modes.
-  DisplayPort alt-mode was not tested.
+  charger showed `Discharging` at ~4.9 W. Clean review test (round-tip
+  physically out, only USB-C connected): switching to `Standard` and sampling
+  40 times over 20 s kept `BAT0` `Charging` continuously at 9.1–9.5 W and
+  `energy_now` rose 34.85→34.90 Wh (+0.05 Wh ≈ 9 W); `Long_Life` was restored
+  afterwards. So the USB-C charger supplies power and charges the battery at
+  firmware/EC level even though Linux UCSI init fails: `/sys/class/typec`
+  stays empty and Linux cannot report PD roles/alt-modes. DisplayPort alt-mode
+  was not tested.
 - **USB-C data**: a Samsung phone connected through the USB-C port enumerated
   as `04e8:6860` in MTP mode on USB bus 1 (`SAMSUNG_Android`, high-speed,
   `cdc_acm`), so the USB 2.0 data path over USB-C works; `/sys/class/typec`
