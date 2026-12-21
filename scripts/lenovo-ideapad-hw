@@ -143,7 +143,9 @@ case "$cmd" in
 			default|touchpad) ;;
 			*) die "mode must be default or touchpad" ;;
 		esac
-		modprobe -r ideapad_laptop || die "failed to unload ideapad_laptop"
+		if [ -d /sys/module/ideapad_laptop ]; then
+			modprobe -r ideapad_laptop || die "failed to unload ideapad_laptop"
+		fi
 		if [ "$mode" = touchpad ]; then
 			modprobe ideapad_laptop allow_v4_dytc=1 touchpad_ctrl_via_ec=1
 		else
