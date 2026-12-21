@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=IdeaPad Controls
+Comment=Simple control panel for Lenovo IdeaPad Slim 3 15ABR8 (82XM)
+Exec=@EXEC@
+Icon=io.github.jjunho.IdeaPadControls
+Terminal=false
+Categories=Utility;
+StartupNotify=true

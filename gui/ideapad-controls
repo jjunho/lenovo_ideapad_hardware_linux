@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""IdeaPad Controls — simple GTK4/libadwaita panel for the verified controls
+of the Lenovo IdeaPad Slim 3 15ABR8 (82XM) on Linux.
+
+It only uses interfaces documented in docs/state.md and docs/gaps.md:
+power profiles via power-profiles-daemon, battery charge mode via charge_types,
+Fn Lock / USB charging / camera power via VPC2004:00 sysfs attributes, and
+read-only EC/temperature/BIOS telemetry.
+
+Writes try direct sysfs access first (if the user has write permission) and
+otherwise call the project-scoped root helper installed at
+/usr/local/sbin/lenovo-ideapad-hw.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+APP_ID = "io.github.jjunho.IdeaPadControls"
+VERSION = "0.1.0"
+HELPER_PATH = "/usr/local/sbin/lenovo-ideapad-hw"
+VPC_BASE = Path("/sys/bus/platform/devices/VPC2004:00")
+BATTERY = Path("/sys/class/power_supply/BAT0")
+
+POWER_PROFILES = [
+    ("power-saver", "Power saver"),
+    ("balanced", "Balanced"),
+    ("performance", "Performance"),
+]
+
+CHARGE_MODES = [
+    ("Long_Life", "Long Life (preserve)"),
+    ("Standard", "Standard"),
+    ("Fast", "Fast (rapid charge)"),
+]
+
+BOOL_CONTROLS = [
+    ("fn_lock", "Fn Lock", "Swap Fn/media key behaviour; the FnLock LED follows"),
+    ("usb_charging", "USB charging", "Always-on USB charging"),
+    ("camera_power", "Camera", "Power to the camera module"),
+]
+
+TELEMETRY_TEMPS = [
+    ("cpu", "CPU temperature", "k10temp"),
+    ("gpu", "GPU temperature", "amdgpu"),
+    ("nvme", "NVMe temperature", "nvme"),
+]
+
+
+class BackendError(RuntimeError):
+    pass
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text().strip()
+    except OSError as exc:
+        raise BackendError(f"cannot read {path}: {exc}") from exc
+
+
+def _write(path: Path, value: str) -> None:
+    try:
+        path.write_text(f"{value}\n")
+    except OSError as exc:
+        raise BackendError(f"cannot write {path}: {exc}") from exc
+
+
+def _run(cmd: list[str], timeout: int = 10) -> str:
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except FileNotFoundError as exc:
+        raise BackendError(f"command not found: {cmd[0]}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise BackendError(f"timeout running {' '.join(cmd)}") from exc
+    if proc.returncode != 0:
+        msg = (proc.stderr or proc.stdout or "").strip()
+        raise BackendError(msg or f"command failed ({proc.returncode})")
+    return proc.stdout
+
+
+def _helper(*args: str, timeout: int = 15) -> str:
+    if not os.path.exists(HELPER_PATH):
+        raise BackendError(
+            "root helper not installed; run scripts/install-root-helper.sh with sudo"
+        )
+    sudo = shutil.which("sudo") or "/usr/bin/sudo"
+    return _run([sudo, "-n", HELPER_PATH, *args], timeout=timeout)
+
+
+def _helper_bytes(*args: str, timeout: int = 15) -> bytes:
+    if not os.path.exists(HELPER_PATH):
+        raise BackendError("root helper not installed")
+    sudo = shutil.which("sudo") or "/usr/bin/sudo"
+    try:
+        proc = subprocess.run(
+            [sudo, "-n", HELPER_PATH, *args],
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise BackendError(str(exc)) from exc
+    if proc.returncode != 0:
+        msg = proc.stderr.decode(errors="replace").strip()
+        raise BackendError(msg or f"helper failed ({proc.returncode})")
+    return proc.stdout
+
+
+def normalize_charge_mode(value: str) -> str:
+    return value.strip().lower().replace("_", " ")
+
+
+def parse_charge_types(raw: str) -> tuple[str | None, list[str]]:
+    current = None
+    tokens: list[str] = []
+    for part in raw.split():
+        active = part.startswith("[") and part.endswith("]")
+        token = part.strip("[]")
+        tokens.append(token)
+        if active:
+            current = token
+    return current, tokens
+
+
+def charge_mode_for_ui(current: str | None) -> int:
+    if current is None:
+        return -1
+    wanted = normalize_charge_mode(current)
+    for index, (mode, _label) in enumerate(CHARGE_MODES):
+        if normalize_charge_mode(mode) == wanted:
+            return index
+    return -1
+
+
+def get_charge_types_raw() -> str:
+    return _read(BATTERY / "charge_types")
+
+
+def get_charge_mode() -> str | None:
+    current, _tokens = parse_charge_types(get_charge_types_raw())
+    return current
+
+
+def set_charge_mode(mode: str) -> None:
+    path = BATTERY / "charge_types"
+    if os.access(path, os.W_OK):
+        _current, tokens = parse_charge_types(_read(path))
+        wanted = normalize_charge_mode(mode)
+        token = next(
+            (t for t in tokens if normalize_charge_mode(t) == wanted), None
+        )
+        if token is None:
+            raise BackendError(f"charge type {mode!r} not offered: {tokens}")
+        _write(path, token)
+    else:
+        _helper("set-charge-type", mode)
+
+
+def get_power_profile() -> str:
+    return _run(["powerprofilesctl", "get"]).strip()
+
+
+def set_power_profile(mode: str) -> None:
+    _run(["powerprofilesctl", "set", mode])
+
+
+def get_attr(attr: str) -> str:
+    return _read(VPC_BASE / attr)
+
+
+def set_attr(attr: str, value: int) -> None:
+    path = VPC_BASE / attr
+    if not path.exists():
+        raise BackendError(f"attribute not present: {attr}")
+    if os.access(path, os.W_OK):
+        _write(path, str(value))
+    else:
+        _helper("ideapad-set", attr, str(value))
+
+
+def helper_status() -> tuple[bool, str]:
+    try:
+        _helper("charge-types")
+        return True, ""
+    except BackendError as exc:
+        return (
+            False,
+            "Root helper unavailable for writes; run "
+            f"`sudo bash scripts/install-root-helper.sh`. Detail: {exc}",
+        )
+
+
+def read_hwmon_temp(chip: str) -> float | None:
+    for hwmon in glob.glob("/sys/class/hwmon/hwmon*"):
+        try:
+            name = Path(hwmon, "name").read_text().strip()
+            if name != chip:
+                continue
+            raw = Path(hwmon, "temp1_input").read_text().strip()
+            return int(raw) / 1000.0
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def read_fans() -> int | None:
+    debug_io = Path("/sys/kernel/debug/ec/ec0/io")
+    data: bytes | None = None
+    if debug_io.is_file() and os.access(debug_io, os.R_OK):
+        try:
+            data = debug_io.read_bytes()
+        except OSError:
+            data = None
+    if data is None:
+        try:
+            data = _helper_bytes("ec-dump")
+        except BackendError:
+            return None
+    if data is None or len(data) < 7:
+        return None
+    return data[6]
+
+
+def read_battery() -> tuple[str, str] | None:
+    try:
+        capacity = _read(BATTERY / "capacity")
+        status = _read(BATTERY / "status")
+        return capacity, status
+    except BackendError:
+        return None
+
+
+def read_firmware_versions() -> tuple[str, str]:
+    try:
+        bios = Path("/sys/class/dmi/id/bios_version").read_text().strip()
+        ec = Path("/sys/class/dmi/id/ec_firmware_release").read_text().strip()
+        return bios, ec
+    except OSError:
+        return "unknown", "unknown"
+
+
+def self_test() -> int:
+    current, tokens = parse_charge_types("Fast Standard [Long_Life]")
+    assert current == "Long_Life"
+    assert tokens == ["Fast", "Standard", "Long_Life"]
+    assert parse_charge_types("Fast [Standard] Long_Life")[0] == "Standard"
+    assert parse_charge_types("[Fast] Standard Long_Life")[0] == "Fast"
+    assert charge_mode_for_ui("Long_Life") == 0
+    assert charge_mode_for_ui("Long Life") == 0
+    assert charge_mode_for_ui("Standard") == 1
+    assert charge_mode_for_ui("Fast") == 2
+    assert charge_mode_for_ui("nonsense") == -1
+    assert normalize_charge_mode("Long_Life") == normalize_charge_mode("Long Life")
+
+    mode = get_charge_mode()
+    assert mode in ("Fast", "Standard", "Long_Life"), mode
+    assert get_power_profile() in ("power-saver", "balanced", "performance")
+    for attr, _title, _subtitle in BOOL_CONTROLS:
+        assert get_attr(attr) in ("0", "1"), attr
+    print("self-test OK")
+    return 0
+
+
+def run_gui(smoke_test: bool = False) -> int:
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gio, GLib, Gtk
+
+    class ControlWindow(Adw.ApplicationWindow):
+        def __init__(self, app: Adw.Application):
+            super().__init__(application=app, title="IdeaPad Controls")
+            self.set_default_size(560, 760)
+            self._updating = False
+            self._build_ui()
+            self.refresh()
+
+        def _build_ui(self) -> None:
+            toolbar = Adw.ToolbarView()
+            header = Adw.HeaderBar()
+            header.set_title_widget(
+                Adw.WindowTitle(
+                    title="IdeaPad Controls",
+                    subtitle="Lenovo IdeaPad Slim 3 15ABR8 (82XM)",
+                )
+            )
+            refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic")
+            refresh_btn.set_tooltip_text("Refresh")
+            refresh_btn.connect("clicked", lambda *_: self.refresh())
+            header.pack_end(refresh_btn)
+            toolbar.add_top_bar(header)
+
+            self.banner = Adw.Banner()
+            self.banner.connect(
+                "button-clicked", lambda *_: self.banner.set_revealed(False)
+            )
+            toolbar.add_top_bar(self.banner)
+
+            page = Adw.PreferencesPage()
+            toolbar.set_content(page)
+            self.set_content(toolbar)
+
+            group = Adw.PreferencesGroup(
+                title="Power mode",
+                description="ACPI platform profile (DYTC) through power-profiles-daemon",
+            )
+            self.power_row = Adw.ComboRow(title="Profile")
+            self.power_row.set_model(
+                Gtk.StringList.new([label for _mode, label in POWER_PROFILES])
+            )
+            self.power_row.connect("notify::selected", self._on_power_changed)
+            group.add(self.power_row)
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
+                title="Battery charging",
+                description="EC charge mode (charge_types); Long Life caps charging near 80%",
+            )
+            self.charge_row = Adw.ComboRow(title="Charging mode")
+            self.charge_row.set_model(
+                Gtk.StringList.new([label for _mode, label in CHARGE_MODES])
+            )
+            self.charge_row.connect("notify::selected", self._on_charge_changed)
+            group.add(self.charge_row)
+            self.battery_row = Adw.ActionRow(title="Battery")
+            group.add(self.battery_row)
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
+                title="Device controls",
+                description="VPC2004:00 sysfs controls from ideapad-laptop",
+            )
+            self.switches: dict[str, Adw.SwitchRow] = {}
+            for attr, title, subtitle in BOOL_CONTROLS:
+                row = Adw.SwitchRow(title=title, subtitle=subtitle)
+                row.connect("notify::active", self._on_switch_changed, attr)
+                group.add(row)
+                self.switches[attr] = row
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
+                title="Status",
+                description="Read-only telemetry; refreshes every 5 seconds",
+            )
+            self.fan_row = Adw.ActionRow(
+                title="Fan (EC FANS)",
+                subtitle="Raw EC cooling value, not a calibrated RPM",
+            )
+            self.fan_label = Gtk.Label(label="—")
+            self.fan_label.add_css_class("numeric")
+            self.fan_row.add_suffix(self.fan_label)
+            group.add(self.fan_row)
+
+            self.temp_rows: dict[str, tuple[Adw.ActionRow, Gtk.Label]] = {}
+            for key, title, _chip in TELEMETRY_TEMPS:
+                row = Adw.ActionRow(title=title)
+                label = Gtk.Label(label="—")
+                label.add_css_class("numeric")
+                row.add_suffix(label)
+                group.add(row)
+                self.temp_rows[key] = (row, label)
+
+            self.bios_row = Adw.ActionRow(title="BIOS / EC")
+            group.add(self.bios_row)
+            page.add(group)
+
+        def _show_error(self, message: str) -> None:
+            text = " ".join(str(message).split())
+            if len(text) > 220:
+                text = text[:217] + "..."
+            self.banner.set_title(text)
+            self.banner.set_button_label("Dismiss")
+            self.banner.set_revealed(True)
+
+        def _clear_error(self) -> None:
+            self.banner.set_revealed(False)
+
+        def _on_switch_changed(self, row: Adw.SwitchRow, _pspec, attr: str) -> None:
+            if self._updating:
+                return
+            try:
+                set_attr(attr, 1 if row.get_active() else 0)
+            except BackendError as exc:
+                self._show_error(f"{attr}: {exc}")
+            self._updating = True
+            try:
+                self._refresh_controls_locked()
+            finally:
+                self._updating = False
+            if not self.banner.get_revealed():
+                self._clear_error()
+
+        def _on_power_changed(self, row: Adw.ComboRow, _pspec) -> None:
+            if self._updating:
+                return
+            index = row.get_selected()
+            if index >= len(POWER_PROFILES):
+                return
+            try:
+                set_power_profile(POWER_PROFILES[index][0])
+                self._clear_error()
+            except BackendError as exc:
+                self._show_error(f"Power mode: {exc}")
+            self.refresh(clear=False)
+
+        def _on_charge_changed(self, row: Adw.ComboRow, _pspec) -> None:
+            if self._updating:
+                return
+            index = row.get_selected()
+            if index >= len(CHARGE_MODES):
+                return
+            try:
+                set_charge_mode(CHARGE_MODES[index][0])
+                self._clear_error()
+            except BackendError as exc:
+                self._show_error(f"Battery charging: {exc}")
+            self.refresh(clear=False)
+
+        def _refresh_controls_locked(self) -> None:
+            try:
+                mode = get_power_profile()
+                index = next(
+                    (i for i, (m, _l) in enumerate(POWER_PROFILES) if m == mode), -1
+                )
+                self.power_row.set_selected(index if index >= 0 else 0)
+            except BackendError as exc:
+                self._show_error(f"Power mode: {exc}")
+
+            try:
+                current = get_charge_mode()
+                index = charge_mode_for_ui(current)
+                self.charge_row.set_selected(index if index >= 0 else 0)
+            except BackendError as exc:
+                self._show_error(f"Battery charging: {exc}")
+
+            for attr, row in self.switches.items():
+                path = VPC_BASE / attr
+                if path.is_file():
+                    try:
+                        row.set_active(get_attr(attr) == "1")
+                    except BackendError:
+                        pass
+                    row.set_sensitive(True)
+                else:
+                    row.set_active(False)
+                    row.set_sensitive(False)
+
+        def refresh_telemetry(self) -> None:
+            try:
+                fans = read_fans()
+                self.fan_label.set_label(str(fans) if fans is not None else "—")
+            except BackendError:
+                self.fan_label.set_label("—")
+
+            for key, _title, chip in TELEMETRY_TEMPS:
+                temp = read_hwmon_temp(chip)
+                label = self.temp_rows[key][1]
+                label.set_label(f"{temp:.0f} °C" if temp is not None else "—")
+
+            battery = read_battery()
+            if battery:
+                capacity, status = battery
+                self.battery_row.set_subtitle(f"{capacity}% · {status}")
+            else:
+                self.battery_row.set_subtitle("unavailable")
+
+            bios, ec = read_firmware_versions()
+            self.bios_row.set_subtitle(f"BIOS {bios} · EC {ec}")
+
+        def refresh(self, clear: bool = True) -> None:
+            self._updating = True
+            try:
+                if clear:
+                    ok, error = helper_status()
+                    if ok:
+                        self._clear_error()
+                    else:
+                        self._show_error(error)
+                self._refresh_controls_locked()
+            finally:
+                self._updating = False
+            self.refresh_telemetry()
+
+        def _tick(self) -> bool:
+            self.refresh_telemetry()
+            return True
+
+    app = Adw.Application(
+        application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS
+    )
+
+    def on_activate(application: Adw.Application) -> None:
+        window = ControlWindow(application)
+        window.present()
+        timer_id = GLib.timeout_add_seconds(5, window._tick)
+
+        def on_close(*_args) -> bool:
+            GLib.source_remove(timer_id)
+            return False
+
+        window.connect("close-request", on_close)
+        if smoke_test:
+            GLib.timeout_add(1500, application.quit)
+
+    app.connect("activate", on_activate)
+    return app.run([sys.argv[0]])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="ideapad-controls",
+        description="Simple control panel for Lenovo IdeaPad Slim 3 15ABR8 (82XM)",
+    )
+    parser.add_argument("--version", action="version", version=VERSION)
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run backend parsing/read tests without opening a window",
+    )
+    parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="open the window and quit after a moment (for automated checks)",
+    )
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    return run_gui(smoke_test=args.smoke_test)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
