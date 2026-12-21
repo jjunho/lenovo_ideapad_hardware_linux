@@ -200,12 +200,14 @@ notes.
   `linux-thinkpad-speaker-improvements#20`). No Linux tuning profile exists;
   reconstruction would be an audio UCM/EQ effort, not a hardware control.
 
-## 11. ACPI AC-adapter uevents on kernel 7.3 — watch item
+## 11. ACPI AC-adapter uevents on kernel 7.3 — verified working here
 
-A kernel 7.3 regression was reported for ACPI `ACPI0003` adapters: `/online`
-changes on unplug but no `change` uevent is emitted, so UPower stays on AC.
-Not tested on this unit (it stayed plugged in); verify when unplugging on
-battery, and report/backport if reproduced.
+A kernel 7.3 regression was reported for ACPI `ACPI0003` adapters on other
+machines (no `change` uevent, UPower stuck on AC). A physical unplug/replug
+test on this 82XM under 7.3.9 emitted the expected events: `BAT0 change
+(Discharging)` + `ADP0 change ONLINE=0`, then `ADP0 change ONLINE=1` +
+`BAT0 change (Not charging)`; UPower updated its AC record within seconds.
+Not affected on this unit/BIOS.
 
 ## Already provided — not gaps
 

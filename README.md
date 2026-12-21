@@ -162,7 +162,8 @@ Reports from other 82XM / 15ABR8 units are useful, especially:
   `ucsi_acpi USBC000:00: error -ECOMM: PPM init failed`, and on which BIOS;
 - whether a keyboard backlight or fingerprint reader exists on the unit;
 - whether unplugging the charger produces an ACPI AC-adapter uevent on kernel
-  7.3.x (UPower `OnBattery`), and whether suspend works on 6.18 LTS vs 7.3.x.
+  7.3.x (UPower `OnBattery`) — works on the tested unit, but check other
+  units/BIOS; and whether suspend works on 6.18 LTS vs 7.3.x.
 
 Open an issue with the relevant excerpt (serial numbers removed).
 

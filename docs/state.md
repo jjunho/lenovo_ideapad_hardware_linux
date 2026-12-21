@@ -300,6 +300,14 @@ hardware id / manufacture date via `WQAD`.
   Standby. No BIOS flashing was attempted; newer EC firmware is the main lead
   for the UCSI failure.
 
+## AC adapter / battery hotplug (physical test 2026-12-22)
+
+Unplugging the round-tip adapter for ~5 s and replugging produced normal uevents:
+`BAT0 change` (`Discharging`, power ~4.9 W) and `ADP0 change` (`ONLINE=0`) on
+unplug, then `ADP0 change` (`ONLINE=1`) and `BAT0 change` (`Not charging`) on
+replug. UPower's `line_power` record updated within seconds, so the kernel 7.3
+ACPI AC-adapter missing-uevent regression does not affect this unit/BIOS.
+
 ## Audio
 
 - `snd_hda_codec_realtek` carries an upstream quirk for `17aa:3862` ("Lenovo
