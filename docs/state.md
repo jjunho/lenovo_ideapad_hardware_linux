@@ -157,6 +157,10 @@ Caveat: reloading `ideapad_laptop` re-registers rfkill and made NetworkManager
 briefly deauthenticate from Wi-Fi (it reconnected). Prefer a `modprobe.d`
 option plus a controlled reboot over reloading on a live connection.
 
+On the follow-up touchpad test, writing `touchpad=0` left the ELAN input device
+present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
+(`00 08 00 86`); physical touchpad effect remains unverified.
+
 ## Power profiles and EC thermal fields
 
 `/sys/firmware/acpi/platform_profile` choices are `low-power balanced
@@ -206,8 +210,11 @@ constant `0x85` on this EC (VPC command `0x2B` → `VDAT=0x85`).
 | `USBLegacy` | Disable | Disable/Enable |
 | `WirelessLAN` | Enable | Disable/Enable |
 
-`pending_reboot` and `save_settings` are files, not attributes. No ThinkLMI
-write was attempted.
+`pending_reboot` and `save_settings` are files, not attributes. Writes were
+tested with `AlwaysOnUsb`: Enable → Disable → Enable via the helper's
+`lmi-set`; readback changed immediately and was restored (no BIOS password
+set). The other allowlisted writes (`ChargeInBattery`, `FoolProofFnCtrl`,
+`HotkeyMode`) were not exercised.
 
 ## WMI devices
 

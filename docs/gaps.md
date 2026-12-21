@@ -77,6 +77,10 @@ tested write was restored.
   and reloading without it restores the default attribute set.
 - Whether the EC actually disables the touchpad (or just its LED/status bit)
   was not tested: it needs a finger on the touchpad or the Fn toggle key.
+  After `touchpad=0`, the ELAN input device remained in
+  `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` were unchanged
+  (`00 08 00 86`), so the visible effect was not observable without touching
+  the touchpad.
 - Caveat: reloading `ideapad_laptop` re-registers rfkill and caused a brief
   NetworkManager Wi-Fi deauthentication (it reconnected). For permanent use,
   add `options ideapad_laptop touchpad_ctrl_via_ec=1` via `modprobe.d` and
@@ -110,8 +114,11 @@ tested write was restored.
 - Possible reconstruction: a small CLI or GNOME Quick Settings extension, plus
   polkit/udev rules for the verified attributes. `thinklmi` already provides
   the generic firmware-attributes interface for BIOS switches.
-- `thinklmi` values are read; writes were not attempted (may require BIOS
-  password/reboot).
+- `thinklmi` values are read; write path verified with `AlwaysOnUsb`
+  (Enable → Disable → Enable, immediate readback, restored). The helper's
+  `lmi-set` only allows `AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`
+  and `HotkeyMode`; the other three were not written. No BIOS password was
+  required for `AlwaysOnUsb`.
 
 ## 6. Lenovo driver inventory — retrieved via search snippets
 
