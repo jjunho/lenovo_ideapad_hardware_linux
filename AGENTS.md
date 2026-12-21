@@ -6,10 +6,15 @@ on Linux. Docs are in English for a public audience.
 ## Where to look
 
 - `docs/state.md` — verified baseline of hardware and exposed controls, measured
-  2026-12-21 on Manjaro with kernel 7.3.9.
+  2026-12-21 on Manjaro with kernel 7.3.9 (includes EC RAM decode and UCSI).
 - `docs/gaps.md` — missing or unverified controls and reconstruction leads.
-- `docs/references.md` — kernel driver/ABI, Lenovo PSREF, sibling-model notes.
-- `scripts/collect-state.sh` — read-only state capture.
+- `docs/windows-drivers.md` — Lenovo Windows driver/BIOS inventory and Linux
+  equivalents.
+- `docs/references.md` — kernel driver/ABI, Lenovo PSREF, community reports.
+- `scripts/collect-state.sh` — read-only state capture (no root).
+- `scripts/ec-parse.py` — decode EC RAM fields from an `ec-dump`/`ec_sys` dump.
+- `scripts/lenovo-ideapad-hw` — project-scoped root helper (installed at
+  `/usr/local/sbin/lenovo-ideapad-hw`; source here; reinstall needs root).
 
 ## Rules
 
