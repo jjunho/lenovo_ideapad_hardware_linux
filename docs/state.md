@@ -354,7 +354,10 @@ Orca's userspace sleep inhibitor). Journal: `PM: suspend entry (s2idle)`,
 `amd_pmc AMDI0005:00: Delaying suspend by 2.5s to avoid platform bug`, the
 known harmless `ACPI BIOS Error ... LPCB.EC0.SNTM AE_NOT_FOUND`, then
 `PM: suspend exit` ~5.6 s later. The user reported a perfect resume with
-keyboard/touchpad working. Lid-triggered suspend was not tested separately.
+keyboard/touchpad working. **Lid-triggered suspend was also verified**: closing
+and reopening the lid produced a second
+`PM: suspend entry (s2idle)` → `amd_pmc ... Delaying suspend by 2.5s` →
+`PM: suspend exit` cycle (~5.5 s) and resumed with no keyboard/lid problems.
 
 Known reports for the 15ABR8 family: keyboard/lid firmware bug worked around by
 `i8042.nopnp` + `amd_pmc` suspend delay; and a later regression on kernel 7.3.x

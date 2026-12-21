@@ -51,7 +51,7 @@ are optional SKU features. See `docs/references.md`.
 | Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Verified physically**: Fn+Esc toggles Fn Lock+LED, Fn+Q cycles power profile (GNOME icon changes), volume/mute OSD works |
 | Wi-Fi, Bluetooth, audio, webcam, card reader, touchpad | in-kernel drivers | **Bound/enumerated**; Wi-Fi connected; mic-boost quirk for `17aa:3862` |
 | Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range (not toggled) |
-| Suspend / resume | `s2idle` via systemd | **Verified manually** on 7.3.9 (`systemctl suspend -i`): `amd_pmc` 2.5 s delay applied, perfect resume (keyboard/touchpad); lid-triggered not tested separately |
+| Suspend / resume | `s2idle` via systemd | **Verified manually and via lid** on 7.3.9: `amd_pmc` 2.5 s delay applied, perfect resume (keyboard/touchpad/lid) |
 | Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Verified physically**: `touchpad=0` freezes the cursor, `touchpad=1` restores; reloading `ideapad_laptop` briefly drops Wi-Fi |
 | Fan mode / fan speed | `VPC2004:00/fan_mode`; EC RAM `FANS` at offset `0x06` | `fan_mode` reads constant `133`/`0x85` (ABI mismatch; do not write); `FANS` tracked load 26→38 (unit unknown, not a calibrated RPM) |
 | USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Linux UCSI missing** (`-ECOMM`, `SET_NOTIFICATION_ENABLE` fails; no `typec` devices), **but USB-C charger powers and charges the laptop (~8 W on USB-C vs ~35 W round-tip) and a phone enumerates in MTP mode via USB-C** (firmware/EC handles PD and USB 2.0 data); DP alt-mode untested; newer BIOS/EC lead |
