@@ -320,6 +320,10 @@ hardware id / manufacture date via `WQAD`.
   as `04e8:6860` in MTP mode on USB bus 1 (`SAMSUNG_Android`, high-speed,
   `cdc_acm`), so the USB 2.0 data path over USB-C works; `/sys/class/typec`
   remains empty and DisplayPort alt-mode was not tested.
+- **External display**: DRM connectors present are `eDP-1` (connected),
+  `HDMI-A-1` and `DP-1` (currently disconnected). The owner reports routinely
+  using a second monitor over HDMI at home (user report, not re-tested in this
+  session); USB-C DisplayPort alt-mode (`DP-1`) remains untested.
 
 ## AC adapter / battery hotplug (physical test 2026-12-22)
 
