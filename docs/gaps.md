@@ -46,7 +46,10 @@ tested write was restored.
   `power_now=0`, `ADP0` online); an earlier unplug without USB-C charger showed
   `Discharging` at ~4.9 W. So USB-C PD power works in firmware/EC independent
   of Linux UCSI; `/sys/class/typec` remains empty and Linux cannot show/control
-  PD roles or alt-modes. USB-C data and DisplayPort alt-mode are untested.
+  PD roles or alt-modes. USB-C data is also verified: a Samsung phone in MTP
+  mode enumerated as USB device `04e8:6860` on bus 1 (`SAMSUNG_Android`,
+  `cdc_acm`). DisplayPort alt-mode is still untested; Linux UCSI visibility /
+  control remains the gap.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
 - Compare with the newer BIOS/EC after a supervised update (see §7).

@@ -314,6 +314,10 @@ hardware id / manufacture date via `WQAD`.
   at firmware/EC level even though Linux UCSI init fails: `/sys/class/typec`
   stays empty and Linux cannot report PD roles/alt-modes. USB-C data and
   DisplayPort alt-mode were not tested.
+- **USB-C data**: a Samsung phone connected through the USB-C port enumerated
+  as `04e8:6860` in MTP mode on USB bus 1 (`SAMSUNG_Android`, high-speed,
+  `cdc_acm`), so the USB 2.0 data path over USB-C works; `/sys/class/typec`
+  remains empty and DisplayPort alt-mode was not tested.
 
 ## AC adapter / battery hotplug (physical test 2026-12-22)
 
