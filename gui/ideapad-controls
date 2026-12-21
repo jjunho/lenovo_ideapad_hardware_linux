@@ -46,6 +46,14 @@ BOOL_CONTROLS = [
     ("camera_power", "Camera", "Power to the camera module"),
 ]
 
+LMI_CONTROLS = [
+    ("AlwaysOnUsb", "Always-on USB", "ThinkLMI AlwaysOnUsb"),
+    ("ChargeInBattery", "Charge in battery", "ThinkLMI ChargeInBattery"),
+    ("FoolProofFnCtrl", "Fool-proof Fn Ctrl", "ThinkLMI FoolProofFnCtrl"),
+    ("HotkeyMode", "Hotkey mode", "ThinkLMI HotkeyMode"),
+]
+LMI_ALLOWED = {attr for attr, _title, _subtitle in LMI_CONTROLS}
+
 TELEMETRY_TEMPS = [
     ("cpu", "CPU temperature", "k10temp"),
     ("gpu", "GPU temperature", "amdgpu"),
@@ -238,6 +246,33 @@ def read_battery() -> tuple[str, str] | None:
         return None
 
 
+def read_battery_health() -> str | None:
+    try:
+        full = int(_read(BATTERY / "energy_full"))
+        design = int(_read(BATTERY / "energy_full_design"))
+        cycles = _read(BATTERY / "cycle_count")
+        if design <= 0:
+            return None
+        percent = round(full * 100 / design)
+        return f"{full / 1e6:.2f} / {design / 1e6:.2f} Wh ({percent}%) · {cycles} cycles"
+    except (BackendError, ValueError):
+        return None
+
+
+def get_lmi_attr(attr: str) -> str:
+    if attr not in LMI_ALLOWED:
+        raise BackendError(f"ThinkLMI attribute not allowed: {attr}")
+    return _helper("lmi-get", attr).strip()
+
+
+def set_lmi_attr(attr: str, value: str) -> None:
+    if attr not in LMI_ALLOWED:
+        raise BackendError(f"ThinkLMI attribute not allowed: {attr}")
+    if value not in ("Enable", "Disable"):
+        raise BackendError(f"invalid ThinkLMI value: {value}")
+    _helper("lmi-set", attr, value)
+
+
 def read_firmware_versions() -> tuple[str, str]:
     try:
         bios = Path("/sys/class/dmi/id/bios_version").read_text().strip()
@@ -265,6 +300,8 @@ def self_test() -> int:
     assert get_power_profile() in ("power-saver", "balanced", "performance")
     for attr, _title, _subtitle in BOOL_CONTROLS:
         assert get_attr(attr) in ("0", "1"), attr
+    assert read_battery_health() is not None
+    assert LMI_ALLOWED == {"AlwaysOnUsb", "ChargeInBattery", "FoolProofFnCtrl", "HotkeyMode"}
     print("self-test OK")
     return 0
 
@@ -281,6 +318,7 @@ def run_gui(smoke_test: bool = False) -> int:
             super().__init__(application=app, title="IdeaPad Controls")
             self.set_default_size(560, 760)
             self._updating = False
+            self._helper_ok = False
             self._build_ui()
             self.refresh()
 
@@ -348,9 +386,28 @@ def run_gui(smoke_test: bool = False) -> int:
             page.add(group)
 
             group = Adw.PreferencesGroup(
+                title="BIOS settings (ThinkLMI)",
+                description="Optional reversible BIOS attributes; writes need the root helper",
+            )
+            self.lmi_expander = Adw.ExpanderRow(
+                title="Advanced BIOS settings",
+                subtitle="AlwaysOnUsb, ChargeInBattery, FoolProofFnCtrl, HotkeyMode",
+            )
+            self.lmi_switches: dict[str, Adw.SwitchRow] = {}
+            for attr, title, subtitle in LMI_CONTROLS:
+                row = Adw.SwitchRow(title=title, subtitle=subtitle)
+                row.connect("notify::active", self._on_lmi_changed, attr)
+                self.lmi_expander.add_row(row)
+                self.lmi_switches[attr] = row
+            group.add(self.lmi_expander)
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
                 title="Status",
                 description="Read-only telemetry; refreshes every 5 seconds",
             )
+            self.health_row = Adw.ActionRow(title="Battery health")
+            group.add(self.health_row)
             self.fan_row = Adw.ActionRow(
                 title="Fan (EC FANS)",
                 subtitle="Raw EC cooling value, not a calibrated RPM",
@@ -398,6 +455,21 @@ def run_gui(smoke_test: bool = False) -> int:
                 self._updating = False
             if not self.banner.get_revealed():
                 self._clear_error()
+
+        def _on_lmi_changed(self, row: Adw.SwitchRow, _pspec, attr: str) -> None:
+            if self._updating:
+                return
+            value = "Enable" if row.get_active() else "Disable"
+            try:
+                set_lmi_attr(attr, value)
+                self._clear_error()
+            except BackendError as exc:
+                self._show_error(f"{attr}: {exc}")
+            self._updating = True
+            try:
+                self._refresh_controls_locked()
+            finally:
+                self._updating = False
 
         def _on_power_changed(self, row: Adw.ComboRow, _pspec) -> None:
             if self._updating:
@@ -454,6 +526,18 @@ def run_gui(smoke_test: bool = False) -> int:
                     row.set_active(False)
                     row.set_sensitive(False)
 
+            if self._helper_ok:
+                for attr, row in self.lmi_switches.items():
+                    try:
+                        row.set_active(get_lmi_attr(attr) == "Enable")
+                        row.set_sensitive(True)
+                    except BackendError:
+                        row.set_sensitive(False)
+            else:
+                for row in self.lmi_switches.values():
+                    row.set_active(False)
+                    row.set_sensitive(False)
+
         def refresh_telemetry(self) -> None:
             try:
                 fans = read_fans()
@@ -473,6 +557,9 @@ def run_gui(smoke_test: bool = False) -> int:
             else:
                 self.battery_row.set_subtitle("unavailable")
 
+            health = read_battery_health()
+            self.health_row.set_subtitle(health or "unavailable")
+
             bios, ec = read_firmware_versions()
             self.bios_row.set_subtitle(f"BIOS {bios} · EC {ec}")
 
@@ -481,6 +568,7 @@ def run_gui(smoke_test: bool = False) -> int:
             try:
                 if clear:
                     ok, error = helper_status()
+                    self._helper_ok = ok
                     if ok:
                         self._clear_error()
                     else:
