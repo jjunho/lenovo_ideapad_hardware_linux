@@ -47,12 +47,12 @@ are optional SKU features. See `docs/references.md`.
 | Fn Lock | `VPC2004:00/fn_lock` + `platform::fnlock` LED | **Verified** toggle and LED (restored) |
 | Camera power | `VPC2004:00/camera_power` | **Verified** write/readback (restored) |
 | Always-on USB charging | `VPC2004:00/usb_charging` | **Verified** write/readback (restored) |
-| Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Driver bound**; physical keys not pressed in this session |
+| Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Verified physically**: Fn+Esc toggles Fn Lock+LED, Fn+Q cycles power profile (GNOME icon changes), volume/mute OSD works |
 | Wi-Fi, Bluetooth, audio, webcam, card reader, touchpad | in-kernel drivers | **Bound/enumerated**; Wi-Fi connected; mic-boost quirk for `17aa:3862` |
 | Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range (not toggled) |
 | Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Attribute verified** (write/readback); physical touchpad effect unverified |
 | Fan mode / fan speed | `VPC2004:00/fan_mode`; EC RAM `FANS` at offset `0x06` | `fan_mode` reads constant `133`/`0x85` (ABI mismatch; do not write); `FANS` tracked load 26→38 (unit unknown, not a calibrated RPM) |
-| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Missing**: PPM init fails `-ECOMM` (`CC_COMMUNICATION_ERR`, UCSI version 1.0.0); debugfs shows `SET_NOTIFICATION_ENABLE` is the failing command; rebind/reload fail the same way; no `typec` devices; newer BIOS/EC lead |
+| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Linux UCSI missing** (`-ECOMM`, `SET_NOTIFICATION_ENABLE` fails; no `typec` devices), **but USB-C charger powers the laptop** via firmware/EC (verified with round-tip unplugged); data/DP alt-mode untested; newer BIOS/EC lead |
 | Keyboard backlight | `platform::kbd_backlight` LED if supported | **Absent on this SKU** (HALS bit 4 = 0, no `KBLC`, no LED) |
 | Fingerprint reader | libfprint | **Not present** on this unit (optional SKU) |
 | BIOS settings | `thinklmi` firmware attributes (root-only) | **Present**; values read; write verified with `AlwaysOnUsb` (Enable↔Disable, restored) |

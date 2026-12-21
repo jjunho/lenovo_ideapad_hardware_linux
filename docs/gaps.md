@@ -41,6 +41,12 @@ tested write was restored.
   on that command right after a successful PPM reset. A manual debugfs
   `PPM_RESET` (0x01) returned a write error through the helper and did not
   change the error status or make `SET_NOTIFICATION_ENABLE` succeed.
+- Physical USB-C charger test: with the USB-C charger connected, unplugging
+  the round-tip adapter for ~10 s left the laptop powered (`BAT0` Not charging,
+  `power_now=0`, `ADP0` online); an earlier unplug without USB-C charger showed
+  `Discharging` at ~4.9 W. So USB-C PD power works in firmware/EC independent
+  of Linux UCSI; `/sys/class/typec` remains empty and Linux cannot show/control
+  PD roles or alt-modes. USB-C data and DisplayPort alt-mode are untested.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
 - Compare with the newer BIOS/EC after a supervised update (see §7).

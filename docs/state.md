@@ -300,6 +300,21 @@ hardware id / manufacture date via `WQAD`.
   Standby. No BIOS flashing was attempted; newer EC firmware is the main lead
   for the UCSI failure.
 
+## Physical key and USB-C tests (2026-12-22)
+
+- **Fn+Esc** toggles Fn Lock: `fn_lock` and the `platform::fnlock` LED went
+  1→0→1 (seen in sysfs and by the user, who noticed Fn behaviour stuck).
+- **Fn+Q** cycles `platform_profile`: the user saw the GNOME power-mode icon
+  change; the final profile was `performance`.
+- **Volume +/− and mute** show the GNOME OSD.
+- **USB-C charger**: with the USB-C charger connected, unplugging the round-tip
+  adapter for ~10 s left `BAT0` at `Not charging` / `power_now=0` and `ADP0`
+  online; the laptop stayed powered. The earlier unplug test *without* a USB-C
+  charger showed `Discharging` at ~4.9 W. So the USB-C charger supplies power
+  at firmware/EC level even though Linux UCSI init fails: `/sys/class/typec`
+  stays empty and Linux cannot report PD roles/alt-modes. USB-C data and
+  DisplayPort alt-mode were not tested.
+
 ## AC adapter / battery hotplug (physical test 2026-12-22)
 
 Unplugging the round-tip adapter for ~5 s and replugging produced normal uevents:
