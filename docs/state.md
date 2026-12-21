@@ -252,7 +252,9 @@ hardware id / manufacture date via `WQAD`.
   of the first commands after reset (`SET_NOTIFICATION_ENABLE` or
   `GET_CAPABILITY`). `/sys/class/typec/` stays empty.
 - Related boot message: `i2c i2c-8: SMBus Timeout!` (i2c-8 is the PIIX4 SMBus
-  port at 0x0b00) about 0.7 s earlier; relation to UCSI not established.
+  port at 0x0b00). This is the DIMM SPD probe on the primary bus (kernel
+  `i2c_register_spd`); the auxiliary bus i2c-10 then instantiates SPD at
+  0x50/0x51 successfully. Benign and unrelated to UCSI.
 - Current BIOS KYCN31WW (2024-03) is old; latest package found is KYCN43WW
   (2026-10-23). Lenovo release notes: KYCN31WW "Fix UCSI PPM Reset issue";
   KYCN32WW EC "Add ITE PD support follow LNV requirement"; KYCN41WW EC Fn-key

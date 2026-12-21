@@ -20,7 +20,9 @@ tested write was restored.
   at `0xCCC37000` to an EC mailbox (EC offsets `0x60…0x84`, shared memory
   `0xFE00D460`). The `_DSM` evaluation itself succeeds.
 - `i2c i2c-8: SMBus Timeout! Failed reset ...` also appears ~0.7 s before the
-  UCSI error (i2c-8 = PIIX4 SMBus port 0 at `0x0b00`); relation not proven.
+  UCSI error (i2c-8 = PIIX4 SMBus port 0 at `0x0b00`). Confirmed unrelated:
+  it is the DIMM SPD probe on the primary SMBus (auxiliary i2c-10 instantiates
+  SPD at 0x50/0x51 right after).
 - Test unit BIOS KYCN31WW / EC 1.31 (2024-03). Lenovo release notes: KYCN31WW
   "Fix UCSI PPM Reset issue"; KYCN32WW EC "Add ITE PD support follow LNV
   requirement"; KYCN43WW (2026-10-23) is the latest package found. Newer EC
