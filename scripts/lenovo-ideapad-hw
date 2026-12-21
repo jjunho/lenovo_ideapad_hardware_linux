@@ -23,6 +23,7 @@ Usage: lenovo-ideapad-hw <command> [args]
   lmi-get <ATTR>              read one thinklmi attribute current_value
   debug-enable <MODULE>       enable dynamic debug (+p) for a loaded module
   debug-disable <MODULE>      disable dynamic debug (-p) for a loaded module
+  ec-dump                     load ec_sys read-only and print the EC RAM
 EOF
 }
 
@@ -207,6 +208,14 @@ case "$cmd" in
 		[ "$cmd" = debug-enable ] && op=+p
 		printf 'module %s %s\n' "$module" "$op" > "$control"
 		printf 'dynamic debug %s for module %s\n' "$op" "$module"
+		;;
+
+	ec-dump)
+		[ $# -eq 0 ] || die "ec-dump takes no arguments"
+		modprobe ec_sys write_support=0 || die "failed to load ec_sys read-only"
+		p=/sys/kernel/debug/ec/ec0/io
+		[ -r "$p" ] || die "EC dump interface not available at $p"
+		cat "$p"
 		;;
 
 	*)
