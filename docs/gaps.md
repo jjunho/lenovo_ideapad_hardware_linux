@@ -38,7 +38,9 @@ tested write was restored.
   (0x05, with or without notification bits) fails with a write error, while
   `GET_CAPABILITY`/`GET_CONNECTOR_STATUS`/`GET_CABLE_PROPERTY` return success
   and `GET_ERROR_STATUS` returns `0x10` (`CC_COMMUNICATION_ERR`). Init aborts
-  on that command right after a successful PPM reset.
+  on that command right after a successful PPM reset. A manual debugfs
+  `PPM_RESET` (0x01) returned a write error through the helper and did not
+  change the error status or make `SET_NOTIFICATION_ENABLE` succeed.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
 - Compare with the newer BIOS/EC after a supervised update (see §7).
@@ -62,15 +64,20 @@ tested write was restored.
   readable via `ec_sys write_support=0` and `scripts/ec-parse.py`). Under a
   25 s CPU load: `FANS` 26→38, `CPUT` 49→82 °C; idle afterwards 33 then
   decayed. Unit unknown (cooling level or ~100-RPM units; not calibrated).
-- No hwmon fan input exists; `sensors` shows only temperatures/power.
+- No hwmon fan input existed in the baseline. The project's read-only
+  out-of-tree module (`hwmon/ideapad_ec_hwmon.c`) now exposes `ideapad_ec`
+  (`fan1_input` = `FANS × fan_scale`, default 100; `temp1_input` = `CPUT`;
+  `temp2_input` = `CPUS`), verified against the EC dump (`24→2400`,
+  `55→55000`, `38→38000`). It is unsigned/out-of-tree (taints kernel) and does
+  not autoload; unload with the helper's `hwmon-unload`.
 - Thermal profile control already works through DYTC (`platform_profile`), with
   EC `SPMO`/`FCMO` = 2/2 low-power, 0/0 balanced, 1/1 performance.
 
 **Reconstruction leads**
 
-- A small hwmon driver or userspace exporter could expose `FANS`/`CPUT` (the
-  byte is available through the ACPI EC interface / `ec_read`; a proper kernel
-  patch needs compile/load authority).
+- The hwmon export is implemented as the local module above; remaining work is
+  upstreaming/persisting it (in-kernel patch or autoload) and calibrating the
+  fan unit, which still needs a tachometer reference.
 - Propose a kernel quirk hiding or fixing the legacy `fan_mode` attribute on
   this EC generation, or document that it is not a fan control.
 - Manual fan-mode control does not appear to exist in the vendor ACPI/WMI

@@ -192,6 +192,14 @@ units, not a calibrated tachometer). `CPUT` is at `0xB0`, `CPUS` at `0xB1`.
 `fan_mode` stayed `133` throughout; it is a legacy interface that returns the
 constant `0x85` on this EC (VPC command `0x2B` → `VDAT=0x85`).
 
+A read-only out-of-tree hwmon module (`hwmon/ideapad_ec_hwmon.c`, using the
+exported `ec_read`) was built and loaded: `/sys/class/hwmon/hwmon6`
+(`ideapad_ec`) exposed `fan1_input=2400` (`FANS=24 × 100`), `temp1_input=55000`
+(`CPUT=55`) and `temp2_input=38000` (`CPUS=38`), matching the EC dump. It taints
+the kernel (unsigned, out-of-tree) and does not autoload; `fan1_input` is an
+uncalibrated estimate scaling `FANS` by the `fan_scale` parameter (default
+100).
+
 ## ThinkLMI BIOS attributes (root read)
 
 `/sys/class/firmware-attributes/thinklmi/attributes/` (mode 0600 values):
@@ -278,7 +286,9 @@ hardware id / manufacture date via `WQAD`.
   (0x05, 0x80010005, 0x00010005, 0x80000005) fails with a write error. That
   matches init aborting immediately after PPM reset. Payloads of the other
   commands were partly stale/implausible, pointing at broken EC/PPM emulation
-  rather than a Linux timing problem.
+  rather than a Linux timing problem. A manual debugfs `PPM_RESET` (0x01) also
+  returned a write error through the helper; `GET_ERROR_STATUS` stayed `0x10`
+  and `SET_NOTIFICATION_ENABLE` kept failing.
 - Related boot message: `i2c i2c-8: SMBus Timeout!` (i2c-8 is the PIIX4 SMBus
   port at 0x0b00). This is the DIMM SPD probe on the primary bus (kernel
   `i2c_register_spd`); the auxiliary bus i2c-10 then instantiates SPD at

@@ -112,6 +112,8 @@ Checks: `./gui/ideapad-controls --self-test` (no window) and
 - [`gui/ideapad-controls`](gui/ideapad-controls) — GTK4/libadwaita control panel;
   [`scripts/install-gui.sh`](scripts/install-gui.sh) installs it for the current
   user (desktop entry and icon included).
+- [`hwmon/`](hwmon/) — read-only out-of-tree hwmon module exposing EC `FANS`,
+  `CPUT` and `CPUS` (`fan1_input`, `temp1_input`, `temp2_input`).
 
 ## Reading EC fan/thermal fields
 
@@ -123,6 +125,22 @@ sudo dd if=/sys/kernel/debug/ec/ec0/io bs=256 count=1 status=none | scripts/ec-p
 `FANS` is the EC fan field at offset `0x06`; it rises with CPU load. The unit
 is undocumented (likely a cooling level or ~100 RPM units). Use `write_support=0`;
 never load `ec_sys` with write support enabled for this.
+
+### Optional read-only hwmon module
+
+```sh
+make -C hwmon                      # needs linux73-headers / kernel build tree
+sudo bash scripts/install-root-helper.sh   # installs the .ko root-owned
+sudo -n /usr/local/sbin/lenovo-ideapad-hw hwmon-load
+sensors | grep -A3 ideapad_ec
+```
+
+It registers hwmon `ideapad_ec` (`hwmon6` in the tested boot): `fan1_input` =
+`FANS × fan_scale` (module parameter, default 100; uncalibrated estimate),
+`temp1_input` = EC `CPUT`, `temp2_input` = EC `CPUS` (both °C). Verified
+matching the EC dump (`FANS=24 → 2400`, `CPUT=55 → 55000`, `CPUS=38 → 38000`).
+The module is unsigned/out-of-tree, so loading taints the kernel; it does not
+autoload. Unload with `sudo -n /usr/local/sbin/lenovo-ideapad-hw hwmon-unload`.
 
 ## Collecting state
 

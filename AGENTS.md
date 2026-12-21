@@ -19,6 +19,8 @@ on Linux. Docs are in English for a public audience.
   controls; `scripts/install-gui.sh` installs it per-user. Self-test:
   `./gui/ideapad-controls --self-test`; smoke test with
   `env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a ./gui/ideapad-controls --smoke-test`.
+- `hwmon/` — read-only out-of-tree hwmon module for EC `FANS`/`CPUT`/`CPUS`;
+  build with `make -C hwmon`, load with the helper's `hwmon-load`.
 
 ## Rules
 
