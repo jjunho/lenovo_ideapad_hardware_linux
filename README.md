@@ -63,8 +63,9 @@ are optional SKU features. See `docs/references.md`.
 ## GUI (IdeaPad Controls)
 
 A small GTK4/libadwaita panel for the verified controls: power profile, battery
-charge mode, Fn Lock, USB charging, camera power, plus read-only fan,
-temperature and BIOS/EC telemetry.
+charge mode, Fn Lock, USB charging, camera power, optional ThinkLMI BIOS
+switches (AlwaysOnUsb, ChargeInBattery, FoolProofFnCtrl, HotkeyMode), plus
+battery health and read-only fan, temperature and BIOS/EC telemetry.
 
 ![IdeaPad Controls](docs/screenshot.png)
 
@@ -95,6 +96,8 @@ Checks: `./gui/ideapad-controls --self-test` (no window) and
   inventory (document IDs, BIOS packages) mapped to Linux equivalents.
 - [`docs/bios-update.md`](docs/bios-update.md) — BIOS/EC packages, hashes,
   capsule contents and supervised-update notes (not flashed).
+- [`docs/wmi-bios.md`](docs/wmi-bios.md) — DSDT WMI device/GUID map and the
+  38-entry Lenovo BIOS settings table (exposed vs hidden).
 - [`docs/references.md`](docs/references.md) — kernel driver and ABI, Lenovo
   PSREF, sibling-model reports and vendor pages.
 - [`scripts/collect-state.sh`](scripts/collect-state.sh) — read-only capture of
