@@ -93,6 +93,8 @@ Checks: `./gui/ideapad-controls --self-test` (no window) and
   and the reconstruction leads.
 - [`docs/windows-drivers.md`](docs/windows-drivers.md) — Lenovo Windows driver
   inventory (document IDs, BIOS packages) mapped to Linux equivalents.
+- [`docs/bios-update.md`](docs/bios-update.md) — BIOS/EC packages, hashes,
+  capsule contents and supervised-update notes (not flashed).
 - [`docs/references.md`](docs/references.md) — kernel driver and ABI, Lenovo
   PSREF, sibling-model reports and vendor pages.
 - [`scripts/collect-state.sh`](scripts/collect-state.sh) — read-only capture of

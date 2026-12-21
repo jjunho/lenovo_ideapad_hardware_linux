@@ -140,6 +140,9 @@ interfaces are already implemented in the kernel drivers listed there.
 
 ## 7. Firmware / BIOS updates — newer BIOS exists; not flashed
 
+See [`bios-update.md`](bios-update.md) for package contents, hashes and safety
+notes.
+
 - Installed: KYCN31WW (2024-03-18), EC 1.31.
 - Latest direct package found:
   `https://download.lenovo.com/consumer/mobiles/kycn43ww.exe`
