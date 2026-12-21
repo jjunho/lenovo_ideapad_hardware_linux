@@ -236,8 +236,9 @@ Not affected on this unit/BIOS.
 ## Already provided — not gaps
 
 - **Power profiles** via DYTC v4/v5 (`ideapad_laptop` + power-profiles-daemon):
-  verified low-power/balanced/performance and EC SPMO/FCMO values. Fn+Q handling
-  is in `ideapad_wmi` (key not pressed in this session).
+  verified low-power/balanced/performance and EC SPMO/FCMO values. **Fn+Q**
+  was verified physically: each press cycles `platform_profile`
+  (balanced→performance→low-power) and the GNOME power-mode icon follows.
 - **Battery modes**: verified transitions; conservation and rapid charge are
   mutually exclusive in the driver.
 - **Exposed controls**: Fn Lock + LED, camera power, USB always-on charging,

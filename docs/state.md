@@ -306,8 +306,11 @@ hardware id / manufacture date via `WQAD`.
 
 - **Fn+Esc** toggles Fn Lock: `fn_lock` and the `platform::fnlock` LED went
   1→0→1 (seen in sysfs and by the user, who noticed Fn behaviour stuck).
-- **Fn+Q** cycles `platform_profile`: the user saw the GNOME power-mode icon
-  change; the final profile was `performance`.
+- **Fn+Q** cycles `platform_profile`: verified in sysfs through
+  balanced→performance→low-power (`power-profiles-daemon` followed:
+  balanced→performance→power-saver) while the GNOME power-mode icon changed;
+  restored to performance. (An earlier "no change" reading was a wrong
+  baseline assumption: the profile had already changed with the key press.)
 - **Volume +/− and mute** show the GNOME OSD.
 - **USB-C charger**: with the USB-C charger connected, unplugging the round-tip
   adapter for ~10 s left `BAT0` at `Not charging` / `power_now=0` and `ADP0`
