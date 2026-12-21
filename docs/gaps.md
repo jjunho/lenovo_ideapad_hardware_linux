@@ -122,11 +122,11 @@ tested write was restored.
 - Possible reconstruction: a small CLI or GNOME Quick Settings extension, plus
   polkit/udev rules for the verified attributes. `thinklmi` already provides
   the generic firmware-attributes interface for BIOS switches.
-- `thinklmi` values are read; write path verified with `AlwaysOnUsb`
-  (Enable → Disable → Enable, immediate readback, restored). The helper's
-  `lmi-set` only allows `AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`
-  and `HotkeyMode`; the other three were not written. No BIOS password was
-  required for `AlwaysOnUsb`.
+- `thinklmi` values are read; `lmi-set` writes were verified on all four
+  allowlisted attributes (`AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`,
+  `HotkeyMode`): each toggled to the opposite value and restored with immediate
+  readback; no BIOS password was required. Other attributes remain read-only
+  through the helper.
 
 ## 6. Lenovo driver inventory — retrieved via search snippets
 

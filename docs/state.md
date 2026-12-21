@@ -162,9 +162,11 @@ present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
 (`00 08 00 86`); physical touchpad effect remains unverified.
 
 The GUI (`gui/ideapad-controls`) was exercised end-to-end under Xvfb with
-`xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, and selecting
-a profile in the power-mode combo changed `platform_profile` to `low-power`
-(`power-saver`), then was restored. The GUI calls the same verified paths.
+`xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, selecting a
+profile in the power-mode combo changed `platform_profile` to `low-power`
+(`power-saver`), and selecting Standard in the charging-mode combo changed
+`charge_types` to `Fast [Standard] Long_Life`; everything was restored. The GUI
+calls the same verified paths.
 
 ## Power profiles and EC thermal fields
 
@@ -215,11 +217,11 @@ constant `0x85` on this EC (VPC command `0x2B` → `VDAT=0x85`).
 | `USBLegacy` | Disable | Disable/Enable |
 | `WirelessLAN` | Enable | Disable/Enable |
 
-`pending_reboot` and `save_settings` are files, not attributes. Writes were
-tested with `AlwaysOnUsb`: Enable → Disable → Enable via the helper's
-`lmi-set`; readback changed immediately and was restored (no BIOS password
-set). The other allowlisted writes (`ChargeInBattery`, `FoolProofFnCtrl`,
-`HotkeyMode`) were not exercised.
+`pending_reboot` and `save_settings` are files, not attributes. All four
+helper-allowlisted attributes (`AlwaysOnUsb`, `ChargeInBattery`,
+`FoolProofFnCtrl`, `HotkeyMode`) were toggled to the opposite value and
+restored via `lmi-set`; readback changed immediately each time and the final
+values match the starting table. No BIOS password was required.
 
 ## WMI devices
 
