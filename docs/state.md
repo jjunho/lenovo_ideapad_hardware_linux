@@ -268,6 +268,14 @@ hardware id / manufacture date via `WQAD`.
   (unbind/bind `USBC000:00`) and `ucsi-reload` (reload the module) re-run the
   probe and fail with the same `-ECOMM`; no `typec` devices appear. Software
   retry does not fix it.
+- UCSI debugfs (`/sys/kernel/debug/usb/ucsi/USBC000:00/`) was probed via the
+  helper: `GET_CAPABILITY` (0x06), `GET_CONNECTOR_STATUS` (0x10012) and
+  `GET_CABLE_PROPERTY` (0x10011) return success; `GET_ERROR_STATUS` returns
+  `0x10` = `UCSI_ERROR_CC_COMMUNICATION_ERR`; `SET_NOTIFICATION_ENABLE`
+  (0x05, 0x80010005, 0x00010005, 0x80000005) fails with a write error. That
+  matches init aborting immediately after PPM reset. Payloads of the other
+  commands were partly stale/implausible, pointing at broken EC/PPM emulation
+  rather than a Linux timing problem.
 - Related boot message: `i2c i2c-8: SMBus Timeout!` (i2c-8 is the PIIX4 SMBus
   port at 0x0b00). This is the DIMM SPD probe on the primary bus (kernel
   `i2c_register_spd`); the auxiliary bus i2c-10 then instantiates SPD at

@@ -34,12 +34,20 @@ tested write was restored.
   UCSI version 1.0.0; `ucsi-rebind` (unbind/bind `USBC000:00`) and
   `ucsi-reload` (module reload) both re-run probe and fail with the same
   `-ECOMM`; no `typec` devices appear. Software retry/reload does not fix it.
+- UCSI debugfs commands identify the failing command: `SET_NOTIFICATION_ENABLE`
+  (0x05, with or without notification bits) fails with a write error, while
+  `GET_CAPABILITY`/`GET_CONNECTOR_STATUS`/`GET_CABLE_PROPERTY` return success
+  and `GET_ERROR_STATUS` returns `0x10` (`CC_COMMUNICATION_ERR`). Init aborts
+  on that command right after a successful PPM reset.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
 - Compare with the newer BIOS/EC after a supervised update (see §7).
 - Next diagnostic needing a new helper surface or supervised session: read
-  the UCSI debugfs state / trace the ACPI `_DSM` mailbox values while
-  `SET_NOTIFICATION_ENABLE`/`GET_CAPABILITY` is sent.
+  the UCSI debugfs state / trace the ACPI `_DSM` mailbox values while the
+  failing command is sent; test whether a kernel workaround that ignores the
+  `SET_NOTIFICATION_ENABLE` error and falls back to polling can bring the
+  connector up (needs building/loading a kernel module, not available with
+  the current helper surface).
 
 ## 2. Fan mode and fan telemetry — `fan_mode` unusable; RPM readable from EC RAM
 

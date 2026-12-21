@@ -52,7 +52,7 @@ are optional SKU features. See `docs/references.md`.
 | Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range (not toggled) |
 | Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Attribute verified** (write/readback); physical touchpad effect unverified |
 | Fan mode / fan speed | `VPC2004:00/fan_mode`; EC RAM `FANS` at offset `0x06` | `fan_mode` reads constant `133`/`0x85` (ABI mismatch; do not write); `FANS` tracked load 26→38 (unit unknown, not a calibrated RPM) |
-| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Missing**: PPM init fails `-ECOMM` (`CC_COMMUNICATION_ERR`, UCSI version 1.0.0); rebind/reload fail the same way; no `typec` devices; newer BIOS/EC lead |
+| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Missing**: PPM init fails `-ECOMM` (`CC_COMMUNICATION_ERR`, UCSI version 1.0.0); debugfs shows `SET_NOTIFICATION_ENABLE` is the failing command; rebind/reload fail the same way; no `typec` devices; newer BIOS/EC lead |
 | Keyboard backlight | `platform::kbd_backlight` LED if supported | **Absent on this SKU** (HALS bit 4 = 0, no `KBLC`, no LED) |
 | Fingerprint reader | libfprint | **Not present** on this unit (optional SKU) |
 | BIOS settings | `thinklmi` firmware attributes (root-only) | **Present**; values read; write verified with `AlwaysOnUsb` (Enable↔Disable, restored) |
