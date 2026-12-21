@@ -4,48 +4,72 @@ Consulted on 2026-12-21.
 
 ## Kernel support
 
-- `ideapad-laptop.c` (upstream `master`; running kernel is 7.3.9-1-MANJARO):
-  https://raw.githubusercontent.com/torvalds/linux/master/drivers/platform/x86/lenovo/ideapad-laptop.c
-  Used to interpret the sysfs attributes: `camera_power`, `conservation_mode`
-  (now deprecated in favour of `charge_types`), `fan_mode`, `fn_lock`,
-  `touchpad`, `usb_charging`; the HALS/SALS/GBMD/SBMC/DYTC/EC paths; the
-  `keymap` and the Fn+Q (`0x3d`) WMI handling.
+- `ideapad-laptop.c`:
+  https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/drivers/platform/x86/lenovo/ideapad-laptop.c
+  Used for the sysfs attributes (`camera_power`, `conservation_mode`
+  deprecated, `fan_mode`, `fn_lock`, `touchpad`, `usb_charging`), HALS/SALS/
+  GBMD/SBMC/DYTC/EC paths, keymap and Fn+Q WMI handling.
 - ABI documentation:
   https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/Documentation/ABI/testing/sysfs-platform-ideapad-laptop
   Documents `fan_mode` values (`0` Super Silent, `1` Standard, `2` Dust
   Cleaning, `4` Efficient Thermal Dissipation), `fn_lock`, `camera_power`,
   `touchpad`, `usb_charging`.
-- Running kernel source tree locally only has headers/Kconfig (no driver `.c`),
-  so code claims above come from upstream `master`; runtime values and dmesg
-  come from the tested machine.
+- `ucsi_acpi.c` and `ucsi.c`:
+  https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/drivers/usb/typec/ucsi/ucsi_acpi.c
+  https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/drivers/usb/typec/ucsi/ucsi.c
+  `ucsi_acpi` uses `_DSM` UUID `6f8398c2-7ca4-11e4-ad36-631042b5008f`;
+  `-ECOMM` is `UCSI_ERROR_CC_COMMUNICATION_ERR` mapped by `ucsi_read_error()`.
+- Realtek ALC269 quirk for `17aa:3862` ("Lenovo IdeaPad Slim 3 15ABR8"):
+  https://github.com/torvalds/linux/blob/master/sound/hda/codecs/realtek/alc269.c
+  (`ALC269_FIXUP_LIMIT_INT_MIC_BOOST`).
+- Touchscreen wake-GPIO quirk for 82XM (commit `8d37f20173a2`,
+  "gpiolib: acpi: Add quirk for Lenovo IdeaPad Slim 3 15ABR8"):
+  https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=8d37f20173a2760718bb02b58bafc5a7cac93d67
 
-## Device specifications
+Local ACPI tables were dumped with the project helper (`read-table`) and
+disassembled with `iasl` (acpica 20260930); DSDT, SSDT1 `UsbCTabl` and the
+other SSDTs are in `dados/acpi/` (gitignored).
 
-- Lenovo PSREF PDF for IdeaPad Slim 3 15ABR8:
+## Device specifications and vendor files
+
+- Lenovo PSREF PDF:
   https://psref.lenovo.com/syspool/Sys/PDF/IdeaPad/IdeaPad_Slim_3_15ABR8/IdeaPad_Slim_3_15ABR8_Spec.pdf
-  Lists CPU options (incl. Ryzen 5 7530U), soldered RAM, M.2 2242 SSD, 47 Wh
-  battery with Rapid Charge Boost, optional keyboard backlight, optional
-  fingerprint reader, USB-C 3.2 Gen 1 with USB PD 45–65 W and DP 1.2, HDMI 1.4,
-  2x USB 3.2 Gen 1, SD card reader, ALC-class HD audio with Dolby Audio, and
-  the "No preload operating system" option.
-- Lenovo driver list page (HTTP 403 from this network on 2026-12-21):
-  https://pcsupport.lenovo.com/us/en/products/laptops-and-netbooks/ideapad-s-series-netbooks/slim-3-15abr8/82xm/82xm0088rk/downloads/driver-list
+- Lenovo support driver pages (HTTP 403 from the test network; titles/IDs read
+  via search snippets, see `docs/windows-drivers.md`):
+  https://pcsupport.lenovo.com/us/en/products/laptops-and-netbooks/ideapad-s-series-netbooks/slim-3-15abr8/82xm/downloads/driver-list
+- BIOS packages and release notes (direct, verified 200):
+  https://download.lenovo.com/consumer/mobiles/kycn43ww.exe
+  https://download.lenovo.com/consumer/mobiles/kycn43ww.txt
+  https://download.lenovo.com/consumer/mobiles/kycn41ww.exe
+  https://download.lenovo.com/consumer/mobiles/kycn41ww.txt
+  https://download.lenovo.com/consumer/mobiles/kycn32ww.txt
+  https://download.lenovo.com/consumer/mobiles/kycn31ww.txt
 
-## Community notes
+## Community notes and reports
 
 - ArchWiki, sibling model IdeaPad Slim 3 16ABR8:
   https://wiki.archlinux.org/title/Lenovo_IdeaPad_Slim_3_16ABR8
-  Battery Conservation/Rapid Charge, DYTC performance modes, the
-  `allow_v4_dytc=1` parameter, Realtek Wi-Fi ASPM parameters, and
-  `rtw89bt-dkms-git` + `iommu=pt` for Bluetooth.
 - "Running Linux on an AMD Zen3-based Lenovo IdeaPad Slim 3" (2026-06-03):
   https://blog.gibson.sh/2026/06/03/ideapad-linux/
-  Firmware bug on 16ABR8: keyboard and lid switch stop working after s2idle;
-  `i8042.nopnp`, an `amd_pmc` suspend-delay patch, and the ACPI `AE_NOT_FOUND`
-  `\_SB.PC00.LPCB.EC0.SNTM` stub.
+  s2idle keyboard/lid bug, `i8042.nopnp`, `amd_pmc` suspend delay, ACPI SNTM
+  `AE_NOT_FOUND`.
 - linux-hardware.org probe of another 82XM unit:
-  https://linux-hardware.org/?probe=5c59d4f135
-  Shows a variant with MediaTek MT7921 Wi-Fi, Goodix fingerprint reader, O2
-  Micro card reader, Foxconn/MediaTek Bluetooth and OpenMandriva; the tested
-  machine here instead has Realtek RTL8852BE, Genesys GL9750 and no visible
-  fingerprint reader.
+  https://linux-hardware.org/?probe=5c59d4f135 (MediaTek Wi-Fi, Goodix
+  fingerprint, O2 Micro card reader variant).
+- linuxhw/DMI and linuxhw/ACPI dumps for 82XM (BIOS versions KYCN24–32):
+  https://github.com/linuxhw/DMI/tree/master/Notebook/Lenovo/IdeaPad/IdeaPad%20Slim%203%2015ABR8%2082XM
+  https://github.com/linuxhw/ACPI/tree/master/Notebook/Lenovo/IdeaPad/IdeaPad%20Slim%203%2015ABR8%2082XM
+- `DanielGibson/amd_pmc-ideapad#5` — 7.3.x lid-suspend keyboard regression on
+  15ABR8 with BIOS KYCN43WW:
+  https://github.com/DanielGibson/amd_pmc-ideapad/issues/5
+- `ROCm/amd-debug-tools#77` — s2idle report on 15ABR8, BIOS KYCN41WW / EC 1.33,
+  spurious wake via touchscreen GPIO (fixed by mainline commit above):
+  https://github.com/ROCm/amd-debug-tools/issues/77
+- `shuhaowu/linux-thinkpad-speaker-improvements#20` — request for 15ABR8 Dolby
+  speaker tuning:
+  https://github.com/shuhaowu/linux-thinkpad-speaker-improvements/issues/20
+- `omacom/omarchy#22339` — ACPI AC-adapter missing change uevents on kernel
+  7.3.x affecting UPower: https://github.com/omacom/omarchy/issues/22339
+- GitHub issues search on 82XM/15ABR8 also surfaced `0xless/battmngr#1` and
+  `linux-hardware` DMI/ACPI dumps; the touchscreen quirk commit above came from
+  kernel git log search.
