@@ -1,0 +1,6 @@
+# Raw captures can contain serial numbers, MAC addresses, SSIDs or ACPI tables
+# (MSDM holds the Windows product key). Keep them local.
+dados/
+dumps/
+__pycache__/
+*.pyc
