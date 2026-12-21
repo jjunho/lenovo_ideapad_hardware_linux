@@ -4,3 +4,14 @@ dados/
 dumps/
 __pycache__/
 *.pyc
+
+# Kernel module build outputs (hwmon/)
+*.ko
+*.o
+*.mod
+*.mod.c
+modules.order
+Module.symvers
+.*.cmd
+.module-common.o
+.tmp_versions/
