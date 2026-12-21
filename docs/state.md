@@ -246,8 +246,11 @@ hardware id / manufacture date via `WQAD`.
 - `ucsi_acpi USBC000:00: error -ECOMM: PPM init failed` at boot.
   `-ECOMM` is `UCSI_ERROR_CC_COMMUNICATION_ERR` returned by
   `UCSI_GET_ERROR_STATUS` after a UCSI command failed with CCI_ERROR during
-  `ucsi_init()` (the PPM reset error path would have logged "failed to reset
-  PPM!"). `/sys/class/typec/` stays empty.
+  `ucsi_init()`. `ucsi_register()` rejects a zero version with `-ENODEV`, so
+  the `_DSM` read path and the UCSI version register work; the PPM-reset error
+  path would have logged "failed to reset PPM!", so the failing command is one
+  of the first commands after reset (`SET_NOTIFICATION_ENABLE` or
+  `GET_CAPABILITY`). `/sys/class/typec/` stays empty.
 - Related boot message: `i2c i2c-8: SMBus Timeout!` (i2c-8 is the PIIX4 SMBus
   port at 0x0b00) about 0.7 s earlier; relation to UCSI not established.
 - Current BIOS KYCN31WW (2024-03) is old; latest package found is KYCN43WW
