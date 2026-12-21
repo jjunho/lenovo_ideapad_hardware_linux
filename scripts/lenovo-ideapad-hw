@@ -26,11 +26,24 @@ Usage: lenovo-ideapad-hw <command> [args]
   ec-dump                     load ec_sys read-only and print the EC RAM
   ucsi-rebind                 unbind and rebind USBC000:00 on ucsi_acpi
   ucsi-reload                 reload the ucsi_acpi module
+  ucsi-debug-list             list the UCSI debugfs directory for USBC000:00
+  ucsi-debug-cmd <HEX>        send a safe UCSI command via debugfs and print response
   lmi-set <ATTR> <VALUE>      write a safe ThinkLMI attribute (reversible set)
 EOF
 }
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+resolve_ucsi_dir() {
+	local d
+	for d in /sys/kernel/debug/usb/ucsi/USBC000:00 /sys/kernel/debug/usb/ucsi/*; do
+		if [ -d "$d" ] && [ -e "$d/command" ]; then
+			printf '%s\n' "$d"
+			return 0
+		fi
+	done
+	return 1
+}
 
 case "${1:-}" in
 	-h|--help|help|"")
@@ -272,6 +285,40 @@ case "$cmd" in
 		printf '%s\n' "$val" > "$dir/current_value"
 		new=$(cat "$dir/current_value" 2>/dev/null || true)
 		printf '%s: %s -> %s\n' "$attr" "$old" "$new"
+		;;
+
+	ucsi-debug-list)
+		[ $# -eq 0 ] || die "ucsi-debug-list takes no arguments"
+		if ! dir=$(resolve_ucsi_dir); then
+			ls -la /sys/kernel/debug/usb /sys/kernel/debug/usb/ucsi 2>&1 || true
+			die "UCSI debugfs directory not found"
+		fi
+		ls -la "$dir"
+		;;
+
+	ucsi-debug-cmd)
+		[ $# -eq 1 ] || die "usage: ucsi-debug-cmd <HEX>"
+		raw=$1
+		[[ $raw =~ ^(0x)?[0-9a-fA-F]{1,16}$ ]] || die "invalid hex command"
+		[[ $raw == 0x* ]] || raw=0x$raw
+		cmd=$((raw))
+		id=$((cmd & 0xff))
+		case "$id" in
+			5|6|7|17|18|19) ;;
+			*) die "UCSI command 0x$(printf '%02x' "$id") not allowed" ;;
+		esac
+		dir=$(resolve_ucsi_dir) || die "UCSI debugfs directory not found"
+		set +e
+		printf '0x%x\n' "$cmd" > "$dir/command" 2>/dev/null
+		rc=$?
+		set -e
+		printf 'command=0x%x write_rc=%s\n' "$cmd" "$rc"
+		printf 'response: '
+		if [ -r "$dir/response" ]; then
+			cat "$dir/response" 2>/dev/null || printf '(read failed)\n'
+		else
+			printf '(unavailable)\n'
+		fi
 		;;
 
 	*)
