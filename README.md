@@ -13,7 +13,7 @@ userspace helper.
 **Status (2026-12-21):** baseline and first root-assisted investigation
 complete. Most hardware works out of the box with a stock Manjaro/GNOME
 install. Verified: power modes, battery charge modes, Fn Lock (with LED),
-camera power, USB charging, touchpad EC toggle attribute, EC fan telemetry.
+camera power, USB charging, touchpad EC toggle (verified physically), EC fan telemetry.
 Known gaps/leads: USB-C PD/Type-C control (UCSI init fails with `-ECOMM`;
 newer Lenovo BIOS/EC exists), legacy `fan_mode` sysfs is unusable (`0x85`),
 Dolby speaker tuning, and no GNOME UI for some sysfs/ThinkLMI controls.
@@ -50,7 +50,7 @@ are optional SKU features. See `docs/references.md`.
 | Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Verified physically**: Fn+Esc toggles Fn Lock+LED, Fn+Q cycles power profile (GNOME icon changes), volume/mute OSD works |
 | Wi-Fi, Bluetooth, audio, webcam, card reader, touchpad | in-kernel drivers | **Bound/enumerated**; Wi-Fi connected; mic-boost quirk for `17aa:3862` |
 | Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range (not toggled) |
-| Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Attribute verified** (write/readback); physical touchpad effect unverified |
+| Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Verified physically**: `touchpad=0` freezes the cursor, `touchpad=1` restores; reloading `ideapad_laptop` briefly drops Wi-Fi |
 | Fan mode / fan speed | `VPC2004:00/fan_mode`; EC RAM `FANS` at offset `0x06` | `fan_mode` reads constant `133`/`0x85` (ABI mismatch; do not write); `FANS` tracked load 26→38 (unit unknown, not a calibrated RPM) |
 | USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Linux UCSI missing** (`-ECOMM`, `SET_NOTIFICATION_ENABLE` fails; no `typec` devices), **but USB-C charger powers the laptop and a phone enumerates in MTP mode via USB-C** (firmware/EC handles PD and USB 2.0 data); DP alt-mode untested; newer BIOS/EC lead |
 | Keyboard backlight | `platform::kbd_backlight` LED if supported | **Absent on this SKU** (HALS bit 4 = 0, no `KBLC`, no LED) |

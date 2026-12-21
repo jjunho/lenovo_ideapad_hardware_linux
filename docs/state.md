@@ -151,7 +151,7 @@ Reversible toggles verified on 2026-12-21 (all restored to the starting value):
 | `camera_power` | `1 → 0 → 1` | readback changes |
 | `charge_types` | Long_Life → Standard → Fast → Long_Life | readback `Fast [Standard] Long_Life` etc.; final state restored |
 | `platform_profile` | performance → power-saver → balanced → performance | `platform_profile` follows `low-power` / `balanced` / `performance` (power-profiles-daemon) |
-| `touchpad_ctrl_via_ec=1` reload | reload module with param | `touchpad` attribute appears, reads 1, writes 0/1; after `reload-ideapad default` attribute disappears and everything else is restored |
+| `touchpad_ctrl_via_ec=1` reload | reload module with param | `touchpad` attribute appears, reads 1, writes 0/1; physical test confirmed the touchpad stops responding at 0 and works again at 1; after `reload-ideapad default` attribute disappears and everything else is restored |
 
 Caveat: reloading `ideapad_laptop` re-registers rfkill and made NetworkManager
 briefly deauthenticate from Wi-Fi (it reconnected). Prefer a `modprobe.d`
@@ -159,7 +159,9 @@ option plus a controlled reboot over reloading on a live connection.
 
 On the follow-up touchpad test, writing `touchpad=0` left the ELAN input device
 present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
-(`00 08 00 86`); physical touchpad effect remains unverified.
+(`00 08 00 86`); the physical test then confirmed the cursor froze while the
+user touched the touchpad during the 30 s off window and worked again after
+`touchpad=1`. The EC disables the touchpad without removing the input device.
 
 The GUI (`gui/ideapad-controls`) was exercised end-to-end under Xvfb with
 `xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, selecting a

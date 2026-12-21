@@ -93,22 +93,22 @@ tested write was restored.
   tables; Windows ITS uses the same DYTC profiles. No manual override is worth
   building without evidence.
 
-## 3. Touchpad EC toggle — attribute verified; physical effect unverified
+## 3. Touchpad EC toggle — verified physically
 
 - Loading `ideapad_laptop.touchpad_ctrl_via_ec=1` exposes
   `VPC2004:00/touchpad`; read returns `1`, writes `0`/`1` read back correctly.
 - Reloading the module with the parameter works (`reload-ideapad touchpad`),
   and reloading without it restores the default attribute set.
-- Whether the EC actually disables the touchpad (or just its LED/status bit)
-  was not tested: it needs a finger on the touchpad or the Fn toggle key.
-  After `touchpad=0`, the ELAN input device remained in
-  `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` were unchanged
-  (`00 08 00 86`), so the visible effect was not observable without touching
-  the touchpad.
+- Physical test 2026-12-22: with `touchpad=0` the touchpad stopped responding
+  (cursor frozen while the user touched it); after `touchpad=1` it worked
+  again. The ELAN input device stays in `/proc/bus/input/devices` and EC RAM
+  bytes `0xa0..0xa3` do not change, so the disable is done by the EC rather
+  than by removing the input device.
 - Caveat: reloading `ideapad_laptop` re-registers rfkill and caused a brief
   NetworkManager Wi-Fi deauthentication (it reconnected). For permanent use,
   add `options ideapad_laptop touchpad_ctrl_via_ec=1` via `modprobe.d` and
-  reboot deliberately.
+  reboot deliberately; the toggle is not in the GUI because of the reload
+  caveat.
 
 ## 4. Keyboard backlight — closed as absent on this SKU
 
