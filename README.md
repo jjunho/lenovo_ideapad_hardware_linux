@@ -10,11 +10,15 @@ software/driver stack with the in-kernel support and reconstruct whatever is
 missing — through the existing kernel interfaces, ACPI/WMI analysis or a small
 userspace helper.
 
-**Status (2026-12-21):** initial baseline documented; no system changes applied
-yet. Most hardware works out of the box with a stock Manjaro/GNOME install. The
-known gaps are USB-C PD/Type-C control (failed UCSI PPM init), fan telemetry
-and mode semantics, touchpad EC toggle, a few controls that only exist in sysfs,
-and vendor firmware/driver discovery.
+**Status (2026-12-21):** baseline and first root-assisted investigation
+complete. Most hardware works out of the box with a stock Manjaro/GNOME
+install. Verified: power modes, battery charge modes, Fn Lock (with LED),
+camera power, USB charging, touchpad EC toggle attribute, EC fan telemetry.
+Known gaps/leads: USB-C PD/Type-C control (UCSI init fails with `-ECOMM`;
+newer Lenovo BIOS/EC exists), legacy `fan_mode` sysfs is unusable (`0x85`),
+Dolby speaker tuning, and no GNOME UI for some sysfs/ThinkLMI controls.
+See [`docs/windows-drivers.md`](docs/windows-drivers.md) for the vendor driver
+inventory and [`docs/gaps.md`](docs/gaps.md) for the detailed status.
 
 ## Tested configuration
 
@@ -38,33 +42,55 @@ are optional SKU features. See `docs/references.md`.
 
 | Feature | Interface on Linux | Status |
 |---|---|---|
-| Power profiles (low-power / balanced / performance) | `platform_profile` via DYTC v4; power-profiles-daemon + GNOME | **Works** with `ideapad_laptop.allow_v4_dytc=1` |
-| Battery charging mode (Fast / Standard / Long_Life) | `/sys/class/power_supply/BAT0/charge_types`; UPower + GNOME Settings (Battery Charging) | **Exposed**; UPower reports support. Not toggled in baseline. `conservation_mode` is deprecated |
-| Fn Lock | `VPC2004:00/fn_lock` + `platform::fnlock` LED | **Exposed** (`fn_lock=1`); toggle not exercised |
-| Camera power | `VPC2004:00/camera_power` | **Exposed** (`camera_power=1`); write not exercised |
-| Always-on USB charging | `VPC2004:00/usb_charging` | **Exposed** (`usb_charging=1`); write not exercised |
-| Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Driver bound**; individual keys not exercised |
-| Wi-Fi, Bluetooth, audio, webcam, card reader, touchpad | in-kernel drivers | **Bound/enumerated**; Wi-Fi connected during baseline |
-| Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range, not toggled in baseline |
-| Touchpad EC toggle | `touchpad_ctrl_via_ec=1` module param adds `touchpad` attr | **Unverified** (hidden by default) |
-| Fan mode / fan RPM | `VPC2004:00/fan_mode`; no hwmon fan sensor | **Anomalous**: reads `133` (ABI expects 0/1/2/4); RPM missing |
-| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Missing**: PPM init fails `-ECOMM`; no `typec` class devices |
-| Keyboard backlight | `platform::kbd_backlight` LED if supported | **Not available** on this unit (EC has no support; likely non-backlit SKU) |
+| Power profiles (low-power / balanced / performance) | `platform_profile` via DYTC; power-profiles-daemon + GNOME | **Verified**: profile and EC `SPMO`/`FCMO` follow; `allow_v4_dytc=1` on this machine (DSDT reports DYTC v5) |
+| Battery charging mode (Fast / Standard / Long_Life) | `/sys/class/power_supply/BAT0/charge_types`; UPower + GNOME Settings (Battery Charging) | **Verified** transitions (restored); UPower reports support; `conservation_mode` is deprecated |
+| Fn Lock | `VPC2004:00/fn_lock` + `platform::fnlock` LED | **Verified** toggle and LED (restored) |
+| Camera power | `VPC2004:00/camera_power` | **Verified** write/readback (restored) |
+| Always-on USB charging | `VPC2004:00/usb_charging` | **Verified** write/readback (restored) |
+| Fn hotkeys, Fn+Q profile cycle | `ideapad_wmi` + `lenovo_wmi_hotkey_utilities` | **Driver bound**; physical keys not pressed in this session |
+| Wi-Fi, Bluetooth, audio, webcam, card reader, touchpad | in-kernel drivers | **Bound/enumerated**; Wi-Fi connected; mic-boost quirk for `17aa:3862` |
+| Screen brightness | `amdgpu_bl1` backlight | **Exposed**; valid range (not toggled) |
+| Touchpad EC toggle | `touchpad_ctrl_via_ec=1` adds `touchpad` attr | **Attribute verified** (write/readback); physical touchpad effect unverified |
+| Fan mode / fan speed | `VPC2004:00/fan_mode`; EC RAM `FANS` at offset `0x06` | `fan_mode` reads constant `133`/`0x85` (ABI mismatch; do not write); `FANS` tracked load 26→38 (unit unknown, not a calibrated RPM) |
+| USB-C PD / Type-C roles / DP alt-mode | UCSI (`USBC000:00`) | **Missing**: PPM init fails `-ECOMM` (`CC_COMMUNICATION_ERR`); no `typec` devices; newer BIOS/EC lead |
+| Keyboard backlight | `platform::kbd_backlight` LED if supported | **Absent on this SKU** (HALS bit 4 = 0, no `KBLC`, no LED) |
 | Fingerprint reader | libfprint | **Not present** on this unit (optional SKU) |
-| BIOS settings | `thinklmi` firmware attributes (root-only) | **Present but unused**; values not read yet |
-| BIOS / firmware updates | fwupd | **Unverified**: no updates offered; vendor delivery path not reached |
-| Lenovo Vantage / PC Manager equivalents | — | **No single app**; most knobs exist in sysfs, vendor driver list not retrieved yet |
+| BIOS settings | `thinklmi` firmware attributes (root-only) | **Present**; values read, writes not attempted |
+| BIOS / firmware updates | fwupd | fwupd offers none; latest Lenovo package KYCN43WW (2026-10-23) available directly; installed KYCN31WW (2024-03); not flashed |
+| Lenovo Vantage / PC Manager equivalents | sysfs, UPower/GNOME, thinklmi | No single app; vendor driver inventory in `docs/windows-drivers.md` |
+| Speakers / Dolby processing | snd_hda_codec_realtek (+ quirk for mic boost) | Flat vs Windows Dolby Access; no Linux tuning yet |
 
 ## Repository layout
 
 - [`docs/state.md`](docs/state.md) — verified baseline: hardware IDs, kernel
-  command line, sysfs values, LEDs, WMI devices, firmware state, boot messages.
+  command line, sysfs/ThinkLMI values, EC RAM decode, ACPI/UCSI analysis,
+  audio/suspend/firmware state.
 - [`docs/gaps.md`](docs/gaps.md) — each missing/unverified control, the evidence
   and the reconstruction leads.
+- [`docs/windows-drivers.md`](docs/windows-drivers.md) — Lenovo Windows driver
+  inventory (document IDs, BIOS packages) mapped to Linux equivalents.
 - [`docs/references.md`](docs/references.md) — kernel driver and ABI, Lenovo
-  PSREF, sibling-model reports and vendor pages (including access problems).
+  PSREF, sibling-model reports and vendor pages.
 - [`scripts/collect-state.sh`](scripts/collect-state.sh) — read-only capture of
-  the same fields on another machine.
+  the same fields on another machine (no root).
+- [`scripts/ec-parse.py`](scripts/ec-parse.py) — decode selected EC RAM fields
+  (`FANS`, `CPUT`, `SPMO`/`FCMO`, `TPAD`, …) from a raw 256-byte `ec_sys` dump.
+- [`scripts/lenovo-ideapad-hw`](scripts/lenovo-ideapad-hw) and
+  [`scripts/install-root-helper.sh`](scripts/install-root-helper.sh) — optional
+  project-scoped root helper for ACPI/debugfs/sysfs investigation; see
+  [`docs/state.md`](docs/state.md) for what it exposes. Review before running
+  with sudo.
+
+## Reading EC fan/thermal fields
+
+```sh
+sudo modprobe ec_sys write_support=0
+sudo dd if=/sys/kernel/debug/ec/ec0/io bs=256 count=1 status=none | scripts/ec-parse.py
+```
+
+`FANS` is the EC fan field at offset `0x06`; it rises with CPU load. The unit
+is undocumented (likely a cooling level or ~100 RPM units). Use `write_support=0`;
+never load `ec_sys` with write support enabled for this.
 
 ## Collecting state
 
@@ -80,12 +106,13 @@ gitignored. Redact those fields before attaching a report to an issue.
 
 Reports from other 82XM / 15ABR8 units are useful, especially:
 
-- the component variants listed above;
+- the component variants listed above and the BIOS/EC version;
 - `lsusb`, `lspci -nn`, `dmesg | grep -iE 'ideapad|ucsi|typec'`;
-- whether `USB-C` charging/DisplayPort works and whether `dmesg` also shows
-  `ucsi_acpi USBC000:00: error -ECOMM: PPM init failed`;
-- the value of `VPC2004:00/fan_mode` (and what it does when written);
-- whether a keyboard backlight exists on the unit.
+- whether USB-C charging/DisplayPort works and whether `dmesg` shows
+  `ucsi_acpi USBC000:00: error -ECOMM: PPM init failed`, and on which BIOS;
+- whether a keyboard backlight or fingerprint reader exists on the unit;
+- whether unplugging the charger produces an ACPI AC-adapter uevent on kernel
+  7.3.x (UPower `OnBattery`), and whether suspend works on 6.18 LTS vs 7.3.x.
 
 Open an issue with the relevant excerpt (serial numbers removed).
 
