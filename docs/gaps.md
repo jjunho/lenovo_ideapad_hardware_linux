@@ -30,13 +30,16 @@ tested write was restored.
 
 **Remaining reconstruction steps (need new authority or a supervised reboot)**
 
+- Dynamic debug on `ucsi_acpi`/`typec_ucsi`/`typec` shows registration with
+  UCSI version 1.0.0; `ucsi-rebind` (unbind/bind `USBC000:00`) and
+  `ucsi-reload` (module reload) both re-run probe and fail with the same
+  `-ECOMM`; no `typec` devices appear. Software retry/reload does not fix it.
 - Test the physical port: USB-C data, USB-C charging (PD 45–65 W) and a DP
   adapter. This distinguishes a firmware/control failure from an OS-only one.
-- Re-probe UCSI with dynamic debug on `ucsi_acpi`/`typec_ucsi` (requires
-  rebinding or a reboot; not possible with the overnight helper surface).
 - Compare with the newer BIOS/EC after a supervised update (see §7).
-- Check whether `ucsi_acpi` reload alone lets PPM init succeed after boot
-  (common workaround on other Lenovo systems; untested).
+- Next diagnostic needing a new helper surface or supervised session: read
+  the UCSI debugfs state / trace the ACPI `_DSM` mailbox values while
+  `SET_NOTIFICATION_ENABLE`/`GET_CAPABILITY` is sent.
 
 ## 2. Fan mode and fan telemetry — `fan_mode` unusable; RPM readable from EC RAM
 

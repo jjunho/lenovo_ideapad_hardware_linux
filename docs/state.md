@@ -251,6 +251,11 @@ hardware id / manufacture date via `WQAD`.
   path would have logged "failed to reset PPM!", so the failing command is one
   of the first commands after reset (`SET_NOTIFICATION_ENABLE` or
   `GET_CAPABILITY`). `/sys/class/typec/` stays empty.
+- Dynamic debug on `ucsi_acpi`/`typec_ucsi`/`typec` shows
+  `Registered UCSI interface with version 1.0.0`. Both `ucsi-rebind`
+  (unbind/bind `USBC000:00`) and `ucsi-reload` (reload the module) re-run the
+  probe and fail with the same `-ECOMM`; no `typec` devices appear. Software
+  retry does not fix it.
 - Related boot message: `i2c i2c-8: SMBus Timeout!` (i2c-8 is the PIIX4 SMBus
   port at 0x0b00). This is the DIMM SPD probe on the primary bus (kernel
   `i2c_register_spd`); the auxiliary bus i2c-10 then instantiates SPD at
