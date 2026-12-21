@@ -24,6 +24,9 @@ Usage: lenovo-ideapad-hw <command> [args]
   debug-enable <MODULE>       enable dynamic debug (+p) for a loaded module
   debug-disable <MODULE>      disable dynamic debug (-p) for a loaded module
   ec-dump                     load ec_sys read-only and print the EC RAM
+  ucsi-rebind                 unbind and rebind USBC000:00 on ucsi_acpi
+  ucsi-reload                 reload the ucsi_acpi module
+  lmi-set <ATTR> <VALUE>      write a safe ThinkLMI attribute (reversible set)
 EOF
 }
 
@@ -216,6 +219,59 @@ case "$cmd" in
 		p=/sys/kernel/debug/ec/ec0/io
 		[ -r "$p" ] || die "EC dump interface not available at $p"
 		cat "$p"
+		;;
+
+	ucsi-rebind)
+		[ $# -eq 0 ] || die "ucsi-rebind takes no arguments"
+		drv=/sys/bus/platform/drivers/ucsi_acpi
+		dev=USBC000:00
+		[ -d "$drv" ] || die "ucsi_acpi driver not present"
+		if [ -e "$drv/$dev" ]; then
+			printf '%s\n' "$dev" > "$drv/unbind"
+		fi
+		printf '%s\n' "$dev" > "$drv/bind"
+		sleep 2
+		printf 'typec devices: '
+		if [ -d /sys/class/typec ] && [ -n "$(ls -A /sys/class/typec 2>/dev/null)" ]; then
+			ls /sys/class/typec
+		else
+			printf '(none)\n'
+		fi
+		;;
+
+	ucsi-reload)
+		[ $# -eq 0 ] || die "ucsi-reload takes no arguments"
+		if [ -d /sys/module/ucsi_acpi ]; then
+			modprobe -r ucsi_acpi || die "failed to unload ucsi_acpi"
+		fi
+		modprobe ucsi_acpi || die "failed to load ucsi_acpi"
+		sleep 2
+		printf 'typec devices: '
+		if [ -d /sys/class/typec ] && [ -n "$(ls -A /sys/class/typec 2>/dev/null)" ]; then
+			ls /sys/class/typec
+		else
+			printf '(none)\n'
+		fi
+		;;
+
+	lmi-set)
+		[ $# -eq 2 ] || die "usage: lmi-set <ATTR> <VALUE>"
+		attr=$1
+		val=$2
+		case "$attr" in
+			AlwaysOnUsb|ChargeInBattery|FoolProofFnCtrl|HotkeyMode) ;;
+			*) die "attribute not allowed for writes: $attr" ;;
+		 esac
+		dir=/sys/class/firmware-attributes/thinklmi/attributes/$attr
+		[ -d "$dir" ] || die "unknown thinklmi attribute: $attr"
+		[ -w "$dir/current_value" ] || die "current_value not writable"
+		if ! tr ';' '\n' < "$dir/possible_values" | grep -Fxq -- "$val"; then
+			die "invalid value '$val' for $attr"
+		fi
+		old=$(cat "$dir/current_value" 2>/dev/null || true)
+		printf '%s\n' "$val" > "$dir/current_value"
+		new=$(cat "$dir/current_value" 2>/dev/null || true)
+		printf '%s: %s -> %s\n' "$attr" "$old" "$new"
 		;;
 
 	*)
