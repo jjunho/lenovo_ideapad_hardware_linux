@@ -161,6 +161,11 @@ On the follow-up touchpad test, writing `touchpad=0` left the ELAN input device
 present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
 (`00 08 00 86`); physical touchpad effect remains unverified.
 
+The GUI (`gui/ideapad-controls`) was exercised end-to-end under Xvfb with
+`xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, and selecting
+a profile in the power-mode combo changed `platform_profile` to `low-power`
+(`power-saver`), then was restored. The GUI calls the same verified paths.
+
 ## Power profiles and EC thermal fields
 
 `/sys/firmware/acpi/platform_profile` choices are `low-power balanced
@@ -291,9 +296,12 @@ reports for the 15ABR8 family: keyboard/lid firmware bug worked around by
 `i8042.nopnp` + `amd_pmc` suspend delay; and a later regression on kernel 7.3.x
 where lid-triggered s2idle kills the keyboard even with the upstream delay
 (`DanielGibson/amd_pmc-ideapad#5`, BIOS KYCN43WW, kernel 7.3.8; 6.18.68 LTS
-works). Kernel 6.18.68 is installed as an alternative (`linux618`). A
-touchscreen wake-GPIO quirk for 82XM (`GTCH7503:00@10`, commit
-`8d37f20173a2`) exists in mainline; this unit has no touchscreen.
+works). Kernel 6.18.68 is installed as an alternative (`linux618`); both
+`/boot/vmlinuz-6.18-x86_64`+initramfs and `7.3-x86_64` images exist,
+`amd_pmc` is loaded with `delay_suspend=-1`, and the grub config is root-only
+(menu entries not inspected). A touchscreen wake-GPIO quirk for 82XM
+(`GTCH7503:00@10`, commit `8d37f20173a2`) exists in mainline; this unit has no
+touchscreen.
 
 ## Firmware
 
