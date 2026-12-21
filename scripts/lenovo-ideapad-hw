@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Project-scoped root helper for Lenovo IdeaPad Slim 3 15ABR8 (82XM) research.
+# Installed root-owned at /usr/local/sbin/lenovo-ideapad-hw; invoked via sudo.
+# Only fixed, validated actions are exposed; no shell, no arbitrary paths.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+usage() {
+	cat <<'EOF'
+Usage: lenovo-ideapad-hw <command> [args]
+
+  list-tables                 list ACPI tables (MSDM excluded)
+  read-table <NAME>           print an ACPI table from /sys/firmware/acpi/tables
+  ideapad-debug               print /sys/kernel/debug/ideapad/{status,cfg}
+  ideapad-get <ATTR>          read an allowed VPC2004:00 attribute
+  ideapad-set <ATTR> <VAL>    write an allowed VPC2004:00 attribute
+  charge-types                read BAT0 charge_types
+  set-charge-type <TYPE>      write BAT0 charge_types (Fast|Standard|Long_Life)
+  reload-ideapad [default|touchpad]
+                              reload ideapad_laptop, optionally enabling the
+                              touchpad_ctrl_via_ec parameter
+  lmi-list                    list thinklmi attributes and values
+  lmi-get <ATTR>              read one thinklmi attribute current_value
+  debug-enable <MODULE>       enable dynamic debug (+p) for a loaded module
+  debug-disable <MODULE>      disable dynamic debug (-p) for a loaded module
+EOF
+}
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+case "${1:-}" in
+	-h|--help|help|"")
+		usage
+		exit 0
+		;;
+esac
+
+[ "$(id -u)" -eq 0 ] || die "must be run as root via sudo"
+cmd=$1
+shift
+
+ideapad_base=/sys/bus/platform/devices/VPC2004:00
+
+case "$cmd" in
+	list-tables)
+		[ $# -eq 0 ] || die "list-tables takes no arguments"
+		dir=/sys/firmware/acpi/tables
+		[ -d "$dir" ] || die "ACPI tables directory not found"
+		for f in "$dir"/*; do
+			[ -e "$f" ] || continue
+			name=${f##*/}
+			[ "${name^^}" = MSDM ] && continue
+			[ -d "$f" ] && continue
+			printf '%s\n' "$name"
+		done
+		;;
+
+	read-table)
+		[ $# -eq 1 ] || die "usage: read-table <NAME>"
+		name=$1
+		[[ $name =~ ^[A-Za-z0-9_]+$ ]] || die "invalid table name"
+		[ "${name^^}" = MSDM ] && die "MSDM is blocked (contains the Windows product key)"
+		f=/sys/firmware/acpi/tables/$name
+		[ -e "$f" ] && [ ! -d "$f" ] || die "table not found: $name"
+		cat "$f"
+		;;
+
+	ideapad-debug)
+		[ $# -eq 0 ] || die "ideapad-debug takes no arguments"
+		for f in status cfg; do
+			p=/sys/kernel/debug/ideapad/$f
+			printf '=== %s ===\n' "$f"
+			if [ -r "$p" ]; then
+				cat "$p"
+			else
+				printf '(unreadable: %s)\n' "$p"
+			fi
+		done
+		;;
+
+	ideapad-get)
+		[ $# -eq 1 ] || die "usage: ideapad-get <ATTR>"
+		attr=$1
+		case "$attr" in
+			camera_power|conservation_mode|fan_mode|fn_lock|usb_charging|touchpad) ;;
+			*) die "attribute not allowed: $attr" ;;
+		esac
+		f=$ideapad_base/$attr
+		[ -r "$f" ] || die "attribute not present: $attr"
+		cat "$f"
+		;;
+
+	ideapad-set)
+		[ $# -eq 2 ] || die "usage: ideapad-set <ATTR> <VAL>"
+		attr=$1
+		val=$2
+		case "$attr" in
+			camera_power|conservation_mode|fn_lock|usb_charging|touchpad)
+				case "$val" in 0|1) ;; *) die "value for $attr must be 0 or 1" ;; esac
+				;;
+			fan_mode)
+				case "$val" in 0|1|2|4) ;; *) die "value for fan_mode must be 0, 1, 2 or 4" ;; esac
+				;;
+			*) die "attribute not allowed: $attr" ;;
+		esac
+		f=$ideapad_base/$attr
+		[ -e "$f" ] || die "attribute not present: $attr"
+		printf '%s\n' "$val" > "$f"
+		printf '%s: %s\n' "$attr" "$(cat "$f")"
+		;;
+
+	charge-types)
+		[ $# -eq 0 ] || die "charge-types takes no arguments"
+		cat /sys/class/power_supply/BAT0/charge_types
+		;;
+
+	set-charge-type)
+		[ $# -eq 1 ] || die "usage: set-charge-type <TYPE>"
+		p=/sys/class/power_supply/BAT0/charge_types
+		[ -e "$p" ] || die "charge_types attribute not present"
+		show=$(cat "$p")
+		want=${1,,}
+		want=${want// /_}
+		token=
+		for t in $show; do
+			clean=${t//[/}
+			clean=${clean//]/}
+			norm=${clean,,}
+			norm=${norm// /_}
+			if [ "$norm" = "$want" ]; then
+				token=$clean
+			fi
+		done
+		[ -n "$token" ] || die "unsupported charge type '$1' (current: $show)"
+		printf '%s\n' "$token" > "$p"
+		printf 'charge_types: %s\n' "$(cat "$p")"
+		;;
+
+	reload-ideapad)
+		[ $# -le 1 ] || die "usage: reload-ideapad [default|touchpad]"
+		mode=${1:-default}
+		case "$mode" in
+			default|touchpad) ;;
+			*) die "mode must be default or touchpad" ;;
+		esac
+		modprobe -r ideapad_laptop || die "failed to unload ideapad_laptop"
+		if [ "$mode" = touchpad ]; then
+			modprobe ideapad_laptop allow_v4_dytc=1 touchpad_ctrl_via_ec=1
+		else
+			modprobe ideapad_laptop allow_v4_dytc=1
+		fi
+		sleep 1
+		[ -d "$ideapad_base" ] || die "ideapad_laptop did not re-probe"
+		printf 'reloaded ideapad_laptop (%s)\n' "$mode"
+		for attr in camera_power conservation_mode fan_mode fn_lock usb_charging touchpad; do
+			if [ -e "$ideapad_base/$attr" ]; then
+				printf '%s: %s\n' "$attr" "$(cat "$ideapad_base/$attr")"
+			else
+				printf '%s: (absent)\n' "$attr"
+			fi
+		done
+		;;
+
+	lmi-list)
+		[ $# -eq 0 ] || die "lmi-list takes no arguments"
+		dir=/sys/class/firmware-attributes/thinklmi/attributes
+		[ -d "$dir" ] || die "thinklmi attributes not present"
+		for a in "$dir"/*; do
+			[ -e "$a" ] || continue
+			if [ -d "$a" ]; then
+				printf '%s' "${a##*/}"
+				if [ -r "$a/current_value" ]; then
+					printf ': %s' "$(cat "$a/current_value" 2>/dev/null || true)"
+				else
+					printf ': (unreadable)'
+				fi
+				if [ -r "$a/possible_values" ]; then
+					printf ' [%s]' "$(tr ';' ' ' < "$a/possible_values")"
+				fi
+				printf '\n'
+			else
+				printf '%s: (file)\n' "${a##*/}"
+			fi
+		done
+		;;
+
+	lmi-get)
+		[ $# -eq 1 ] || die "usage: lmi-get <ATTR>"
+		attr=$1
+		[[ $attr =~ ^[A-Za-z0-9_]+$ ]] || die "invalid attribute name"
+		dir=/sys/class/firmware-attributes/thinklmi/attributes/$attr
+		[ -d "$dir" ] || die "unknown thinklmi attribute: $attr"
+		[ -r "$dir/current_value" ] || die "current_value not readable"
+		cat "$dir/current_value"
+		;;
+
+	debug-enable|debug-disable)
+		[ $# -eq 1 ] || die "usage: $cmd <MODULE>"
+		module=$1
+		[[ $module =~ ^[a-z0-9_]+$ ]] || die "invalid module name"
+		[ -d "/sys/module/$module" ] || die "module not loaded: $module"
+		control=/sys/kernel/debug/dynamic_debug/control
+		[ -w "$control" ] || die "dynamic_debug control not writable"
+		op=-p
+		[ "$cmd" = debug-enable ] && op=+p
+		printf 'module %s %s\n' "$module" "$op" > "$control"
+		printf 'dynamic debug %s for module %s\n' "$op" "$module"
+		;;
+
+	*)
+		die "unknown command: $cmd"
+		;;
+esac

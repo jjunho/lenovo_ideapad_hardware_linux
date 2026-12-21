@@ -1,0 +1,5 @@
+# Install as /etc/sudoers.d/lenovo-ideapad-hardware-linux (root:root, 0440)
+# after installing the helper as /usr/local/sbin/lenovo-ideapad-hw (root:root, 0755).
+# Replace jjunho if another local user should be allowed.
+# Revoke with: sudo rm /etc/sudoers.d/lenovo-ideapad-hardware-linux /usr/local/sbin/lenovo-ideapad-hw
+jjunho ALL=(root) NOPASSWD: /usr/local/sbin/lenovo-ideapad-hw
