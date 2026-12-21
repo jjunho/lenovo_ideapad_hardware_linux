@@ -15,6 +15,10 @@ on Linux. Docs are in English for a public audience.
 - `scripts/ec-parse.py` — decode EC RAM fields from an `ec-dump`/`ec_sys` dump.
 - `scripts/lenovo-ideapad-hw` — project-scoped root helper (installed at
   `/usr/local/sbin/lenovo-ideapad-hw`; source here; reinstall needs root).
+- `gui/ideapad-controls` — GTK4/libadwaita control panel for the verified
+  controls; `scripts/install-gui.sh` installs it per-user. Self-test:
+  `./gui/ideapad-controls --self-test`; smoke test with
+  `env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a ./gui/ideapad-controls --smoke-test`.
 
 ## Rules
 
