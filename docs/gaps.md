@@ -138,14 +138,15 @@ tested write was restored.
 
 **GUI instead of GNOME Settings**
 
-- The project's GTK panel (`gui/ideapad-controls`) covers power mode, charge
-  mode, `fn_lock`, `usb_charging`, `camera_power`, four safe ThinkLMI switches
-  (`AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`, `HotkeyMode`) and
-  telemetry (battery health, EC fan, temperatures, BIOS/EC).
-- There is still no GNOME Settings page for these controls; the touchpad EC
-  toggle, the remaining ThinkLMI attributes and raw EC writes stay outside the
-  simple panel. `thinklmi` remains the generic firmware-attributes interface
-  for the full BIOS table.
+- The project's GTK panel (`gui/ideapad-controls`) has **Controls** and
+  **Admin** tabs: Controls has power mode, charge mode, `fn_lock`,
+  `usb_charging`, `camera_power` and telemetry (battery health, EC fan,
+  temperatures, BIOS/EC); Admin has the touchpad EC toggle + module-reload
+  button and four safe ThinkLMI switches (`AlwaysOnUsb`, `ChargeInBattery`,
+  `FoolProofFnCtrl`, `HotkeyMode`).
+- There is still no GNOME Settings page for these controls; the remaining
+  ThinkLMI attributes and raw EC writes stay outside the panel. `thinklmi`
+  remains the generic firmware-attributes interface for the full BIOS table.
 - `thinklmi` values are read; `lmi-set` writes were verified on all four
   allowlisted attributes (`AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`,
   `HotkeyMode`): each toggled to the opposite value and restored with immediate

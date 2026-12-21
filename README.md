@@ -64,12 +64,17 @@ are optional SKU features. See `docs/references.md`.
 
 ## GUI (IdeaPad Controls)
 
-A small GTK4/libadwaita panel for the verified controls: power profile, battery
-charge mode, Fn Lock, USB charging, camera power, optional ThinkLMI BIOS
-switches (AlwaysOnUsb, ChargeInBattery, FoolProofFnCtrl, HotkeyMode), plus
-battery health and read-only fan, temperature and BIOS/EC telemetry.
+A small GTK4/libadwaita panel for the verified controls with two tabs:
 
-![IdeaPad Controls](docs/screenshot.png)
+- **Controls**: power profile, battery charge mode, Fn Lock, USB charging,
+camera power, and read-only status (battery health, fan, temperatures,
+BIOS/EC).
+- **Admin**: touchpad EC toggle (with reload-module button; reload briefly
+drops Wi-Fi), the four reversible ThinkLMI switches (`AlwaysOnUsb`,
+`ChargeInBattery`, `FoolProofFnCtrl`, `HotkeyMode`), and About.
+
+![IdeaPad Controls - Controls tab](docs/screenshot.png)
+![IdeaPad Controls - Admin tab](docs/screenshot-admin.png)
 
 Install user-level (no root):
 
@@ -80,9 +85,7 @@ bash scripts/install-gui.sh
 Then launch **IdeaPad Controls** from the application menu or run
 `~/.local/bin/ideapad-controls`. Writes try direct sysfs access when the user
 has permission, otherwise they call the project root helper (install it once
-with `sudo bash scripts/install-root-helper.sh`). Touchpad EC toggle is
-intentionally not in the simple panel because enabling it requires reloading
-`ideapad_laptop` (which briefly drops Wi-Fi).
+with `sudo bash scripts/install-root-helper.sh`).
 
 Checks: `./gui/ideapad-controls --self-test` (no window) and
 `env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a ./gui/ideapad-controls --smoke-test`.

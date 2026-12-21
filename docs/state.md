@@ -163,13 +163,14 @@ present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
 user touched the touchpad during the 30 s off window and worked again after
 `touchpad=1`. The EC disables the touchpad without removing the input device.
 
-The GUI (`gui/ideapad-controls`) was exercised end-to-end under Xvfb with
-`xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, selecting a
-profile in the power-mode combo changed `platform_profile` to `low-power`
-(`power-saver`), selecting Standard in the charging-mode combo changed
-`charge_types` to `Fast [Standard] Long_Life`, and clicking the advanced
-Always-on USB switch changed `AlwaysOnUsb` Enable→Disable→Enable; everything
-was restored. The GUI calls the same verified paths.
+The GUI (`gui/ideapad-controls`) has **Controls** and **Admin** tabs and was
+exercised end-to-end under Xvfb with `xdotool`: clicking the Fn Lock switch
+changed `fn_lock` 1→0→1, selecting a profile in the power-mode combo changed
+`platform_profile` to `low-power` (`power-saver`), selecting Standard in the
+charging-mode combo changed `charge_types` to `Fast [Standard] Long_Life`, and
+switching to the Admin tab and clicking the Always-on USB switch changed
+`AlwaysOnUsb` Enable→Disable→Enable; everything was restored. The GUI calls
+the same verified paths.
 
 ## Power profiles and EC thermal fields
 
