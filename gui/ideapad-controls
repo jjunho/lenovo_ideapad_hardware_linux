@@ -273,6 +273,28 @@ def set_lmi_attr(attr: str, value: str) -> None:
     _helper("lmi-set", attr, value)
 
 
+def get_touchpad_disabled() -> bool | None:
+    """Return True if touchpad is disabled, False if enabled, None if attr absent."""
+    if not (VPC_BASE / "touchpad").is_file():
+        return None
+    return get_attr("touchpad") == "0"
+
+
+def set_touchpad_disabled(disabled: bool) -> None:
+    if disabled:
+        if not (VPC_BASE / "touchpad").is_file():
+            _helper("reload-ideapad", "touchpad")
+        set_attr("touchpad", 0)
+    else:
+        if (VPC_BASE / "touchpad").is_file():
+            set_attr("touchpad", 1)
+
+
+def reload_ideapad_default() -> None:
+    _helper("reload-ideapad", "default")
+
+
+
 def read_firmware_versions() -> tuple[str, str]:
     try:
         bios = Path("/sys/class/dmi/id/bios_version").read_text().strip()
@@ -302,6 +324,7 @@ def self_test() -> int:
         assert get_attr(attr) in ("0", "1"), attr
     assert read_battery_health() is not None
     assert LMI_ALLOWED == {"AlwaysOnUsb", "ChargeInBattery", "FoolProofFnCtrl", "HotkeyMode"}
+    assert get_touchpad_disabled() in (None, True, False)
     print("self-test OK")
     return 0
 
@@ -325,12 +348,21 @@ def run_gui(smoke_test: bool = False) -> int:
         def _build_ui(self) -> None:
             toolbar = Adw.ToolbarView()
             header = Adw.HeaderBar()
-            header.set_title_widget(
-                Adw.WindowTitle(
-                    title="IdeaPad Controls",
-                    subtitle="Lenovo IdeaPad Slim 3 15ABR8 (82XM)",
-                )
+            self.stack = Adw.ViewStack()
+            self.controls_page = Adw.PreferencesPage()
+            self.admin_page = Adw.PreferencesPage()
+            self.stack.add_titled(self.controls_page, "controls", "Controls")
+            self.stack.add_titled(self.admin_page, "admin", "Admin")
+            self.stack.get_page(self.controls_page).set_icon_name(
+                "preferences-system-symbolic"
             )
+            self.stack.get_page(self.admin_page).set_icon_name(
+                "emblem-system-symbolic"
+            )
+            header.set_title_widget(
+                Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+            )
+            header.set_tooltip_text("Lenovo IdeaPad Slim 3 15ABR8 (82XM)")
             refresh_btn = Gtk.Button(icon_name="view-refresh-symbolic")
             refresh_btn.set_tooltip_text("Refresh")
             refresh_btn.connect("clicked", lambda *_: self.refresh())
@@ -343,9 +375,9 @@ def run_gui(smoke_test: bool = False) -> int:
             )
             toolbar.add_top_bar(self.banner)
 
-            page = Adw.PreferencesPage()
-            toolbar.set_content(page)
+            toolbar.set_content(self.stack)
             self.set_content(toolbar)
+            page = self.controls_page
 
             group = Adw.PreferencesGroup(
                 title="Power mode",
@@ -386,23 +418,6 @@ def run_gui(smoke_test: bool = False) -> int:
             page.add(group)
 
             group = Adw.PreferencesGroup(
-                title="BIOS settings (ThinkLMI)",
-                description="Optional reversible BIOS attributes; writes need the root helper",
-            )
-            self.lmi_expander = Adw.ExpanderRow(
-                title="Advanced BIOS settings",
-                subtitle="AlwaysOnUsb, ChargeInBattery, FoolProofFnCtrl, HotkeyMode",
-            )
-            self.lmi_switches: dict[str, Adw.SwitchRow] = {}
-            for attr, title, subtitle in LMI_CONTROLS:
-                row = Adw.SwitchRow(title=title, subtitle=subtitle)
-                row.connect("notify::active", self._on_lmi_changed, attr)
-                self.lmi_expander.add_row(row)
-                self.lmi_switches[attr] = row
-            group.add(self.lmi_expander)
-            page.add(group)
-
-            group = Adw.PreferencesGroup(
                 title="Status",
                 description="Read-only telemetry; refreshes every 5 seconds",
             )
@@ -428,6 +443,49 @@ def run_gui(smoke_test: bool = False) -> int:
 
             self.bios_row = Adw.ActionRow(title="BIOS / EC")
             group.add(self.bios_row)
+            page.add(group)
+
+            page = self.admin_page
+
+            group = Adw.PreferencesGroup(
+                title="Touchpad (EC)",
+                description="Toggling may reload ideapad_laptop with touchpad_ctrl_via_ec=1 (Wi-Fi drops briefly)",
+            )
+            self.touchpad_row = Adw.SwitchRow(
+                title="Disable touchpad",
+                subtitle="Turn the touchpad off via the EC",
+            )
+            self.touchpad_row.connect("notify::active", self._on_touchpad_changed)
+            group.add(self.touchpad_row)
+            self.module_row = Adw.ActionRow(
+                title="Reload ideapad_laptop",
+                subtitle="Restore default module parameters (Wi-Fi drops briefly)",
+            )
+            reload_btn = Gtk.Button(label="Reload")
+            reload_btn.set_valign(Gtk.Align.CENTER)
+            reload_btn.connect("clicked", self._on_reload_module)
+            self.module_row.add_suffix(reload_btn)
+            group.add(self.module_row)
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
+                title="BIOS settings (ThinkLMI)",
+                description="Reversible BIOS attributes; writes need the root helper",
+            )
+            self.lmi_switches: dict[str, Adw.SwitchRow] = {}
+            for attr, title, subtitle in LMI_CONTROLS:
+                row = Adw.SwitchRow(title=title, subtitle=subtitle)
+                row.connect("notify::active", self._on_lmi_changed, attr)
+                group.add(row)
+                self.lmi_switches[attr] = row
+            page.add(group)
+
+            group = Adw.PreferencesGroup(
+                title="About",
+                description="Lenovo IdeaPad Slim 3 15ABR8 (82XM) on Linux",
+            )
+            about_row = Adw.ActionRow(title="IdeaPad Controls", subtitle="Version 0.1.0")
+            group.add(about_row)
             page.add(group)
 
         def _show_error(self, message: str) -> None:
@@ -465,6 +523,34 @@ def run_gui(smoke_test: bool = False) -> int:
                 self._clear_error()
             except BackendError as exc:
                 self._show_error(f"{attr}: {exc}")
+            self._updating = True
+            try:
+                self._refresh_controls_locked()
+            finally:
+                self._updating = False
+
+        def _on_touchpad_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+            if self._updating:
+                return
+            try:
+                set_touchpad_disabled(bool(row.get_active()))
+                self._clear_error()
+            except BackendError as exc:
+                self._show_error(f"Touchpad: {exc}")
+            self._updating = True
+            try:
+                self._refresh_controls_locked()
+            finally:
+                self._updating = False
+
+        def _on_reload_module(self, _button: Gtk.Button) -> None:
+            if self._updating:
+                return
+            try:
+                reload_ideapad_default()
+                self._clear_error()
+            except BackendError as exc:
+                self._show_error(f"Reload: {exc}")
             self._updating = True
             try:
                 self._refresh_controls_locked()
@@ -537,6 +623,30 @@ def run_gui(smoke_test: bool = False) -> int:
                 for row in self.lmi_switches.values():
                     row.set_active(False)
                     row.set_sensitive(False)
+
+            self.module_row.set_sensitive(self._helper_ok)
+            if not self._helper_ok:
+                self.touchpad_row.set_active(False)
+                self.touchpad_row.set_sensitive(False)
+            else:
+                try:
+                    tp = get_touchpad_disabled()
+                except BackendError:
+                    tp = None
+                if tp is None:
+                    self.touchpad_row.set_active(False)
+                    self.touchpad_row.set_sensitive(True)
+                    self.touchpad_row.set_subtitle(
+                        "Touchpad enabled; turning this on reloads ideapad_laptop (Wi-Fi blips)"
+                    )
+                else:
+                    self.touchpad_row.set_active(tp)
+                    self.touchpad_row.set_sensitive(True)
+                    self.touchpad_row.set_subtitle(
+                        "EC touchpad disabled"
+                        if tp
+                        else "EC touchpad control active; touchpad enabled"
+                    )
 
         def refresh_telemetry(self) -> None:
             try:
