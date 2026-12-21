@@ -44,8 +44,10 @@ tested write was restored.
 - Physical USB-C charger test: with the USB-C charger connected, unplugging
   the round-tip adapter for ~10 s left the laptop powered (`BAT0` Not charging,
   `power_now=0`, `ADP0` online); an earlier unplug without USB-C charger showed
-  `Discharging` at ~4.9 W. So USB-C PD power works in firmware/EC independent
-  of Linux UCSI; `/sys/class/typec` remains empty and Linux cannot show/control
+  `Discharging` at ~4.9 W. With charge type `Standard`, ~15 s on USB-C alone
+  kept `BAT0` Charging at ~8 W (vs ~35 W on round-tip) and energy kept rising.
+  So USB-C PD power and battery charging work in firmware/EC independent of
+  Linux UCSI; `/sys/class/typec` remains empty and Linux cannot show/control
   PD roles or alt-modes. USB-C data is also verified: a Samsung phone in MTP
   mode enumerated as USB device `04e8:6860` on bus 1 (`SAMSUNG_Android`,
   `cdc_acm`). DisplayPort alt-mode is still untested; the owner reports
