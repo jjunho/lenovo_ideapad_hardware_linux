@@ -14,8 +14,9 @@ userspace helper.
 complete. Most hardware works out of the box with a stock Manjaro/GNOME
 install. Verified: power modes, battery charge modes, Fn Lock (with LED),
 camera power, USB charging, touchpad EC toggle (verified physically), EC fan telemetry.
-Known gaps/leads: USB-C PD/Type-C control (UCSI init fails with `-ECOMM`;
-newer Lenovo BIOS/EC exists), legacy `fan_mode` sysfs is unusable (`0x85`),
+Known gaps/leads: USB-C/Type-C Linux visibility/control (UCSI init fails with
+`-ECOMM`, though firmware PD charging and USB-C data work), legacy `fan_mode`
+sysfs is unusable (`0x85`),
 Dolby speaker tuning, and no GNOME UI for some sysfs/ThinkLMI controls.
 See [`docs/windows-drivers.md`](docs/windows-drivers.md) for the vendor driver
 inventory and [`docs/gaps.md`](docs/gaps.md) for the detailed status.
