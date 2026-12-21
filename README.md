@@ -100,6 +100,9 @@ Checks: `./gui/ideapad-controls --self-test` (no window) and
   capsule contents and supervised-update notes (not flashed).
 - [`docs/wmi-bios.md`](docs/wmi-bios.md) — DSDT WMI device/GUID map and the
   38-entry Lenovo BIOS settings table (exposed vs hidden).
+- [`docs/future-work.md`](docs/future-work.md) — pending complex tasks
+  (Dolby capture with Windows-to-Go, UCSI kernel workaround, DP alt-mode,
+  fan calibration/upstreaming).
 - [`docs/references.md`](docs/references.md) — kernel driver and ABI, Lenovo
   PSREF, sibling-model reports and vendor pages.
 - [`scripts/collect-state.sh`](scripts/collect-state.sh) — read-only capture of

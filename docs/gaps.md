@@ -222,7 +222,9 @@ notes.
   Mic Boost limited to 0–1.
 - Speakers are flat vs Windows Dolby Access processing (community request
   `linux-thinkpad-speaker-improvements#20`). No Linux tuning profile exists;
-  reconstruction would be an audio UCM/EQ effort, not a hardware control.
+  capturing the Dolby impulse response needs real Windows on this hardware
+  (a VM does not expose the real ALC257/Dolby path). Plan recorded in
+  [`future-work.md`](future-work.md#1-speaker-tuning--dolby-impulse-response-needs-real-windows).
 
 ## 11. ACPI AC-adapter uevents on kernel 7.3 — verified working here
 
