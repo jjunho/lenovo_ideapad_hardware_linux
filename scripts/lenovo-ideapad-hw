@@ -24,6 +24,8 @@ Usage: lenovo-ideapad-hw <command> [args]
   debug-enable <MODULE>       enable dynamic debug (+p) for a loaded module
   debug-disable <MODULE>      disable dynamic debug (-p) for a loaded module
   ec-dump                     load ec_sys read-only and print the EC RAM
+  hwmon-load                  load the read-only EC hwmon test module
+  hwmon-unload                unload the EC hwmon test module
   ucsi-rebind                 unbind and rebind USBC000:00 on ucsi_acpi
   ucsi-reload                 reload the ucsi_acpi module
   ucsi-debug-list             list the UCSI debugfs directory for USBC000:00
@@ -234,6 +236,35 @@ case "$cmd" in
 		cat "$p"
 		;;
 
+	hwmon-load)
+		[ $# -eq 0 ] || die "hwmon-load takes no arguments"
+		mod=/usr/local/lib/lenovo-ideapad-hw/ideapad_ec_hwmon.ko
+		[ -f "$mod" ] || die "EC hwmon module not installed: $mod"
+		if [ -d /sys/module/ideapad_ec_hwmon ]; then
+			printf 'already loaded\n'
+		else
+			insmod "$mod" || die "insmod failed"
+		fi
+		for h in /sys/class/hwmon/hwmon*; do
+			if [ -r "$h/name" ] && [ "$(cat "$h/name")" = ideapad_ec ]; then
+				printf 'hwmon: %s\n' "${h##*/}"
+				for f in fan1_input temp1_input temp2_input; do
+					[ -r "$h/$f" ] && printf '%s=%s\n' "$f" "$(cat "$h/$f")"
+				done
+			fi
+		done
+		;;
+
+	hwmon-unload)
+		[ $# -eq 0 ] || die "hwmon-unload takes no arguments"
+		if [ -d /sys/module/ideapad_ec_hwmon ]; then
+			rmmod ideapad_ec_hwmon || die "rmmod failed"
+			printf 'unloaded\n'
+		else
+			printf 'not loaded\n'
+		fi
+		;;
+
 	ucsi-rebind)
 		[ $# -eq 0 ] || die "ucsi-rebind takes no arguments"
 		drv=/sys/bus/platform/drivers/ucsi_acpi
@@ -304,7 +335,7 @@ case "$cmd" in
 		cmd=$((raw))
 		id=$((cmd & 0xff))
 		case "$id" in
-			5|6|7|17|18|19) ;;
+			1|4|5|6|7|17|18|19) ;;
 			*) die "UCSI command 0x$(printf '%02x' "$id") not allowed" ;;
 		esac
 		dir=$(resolve_ucsi_dir) || die "UCSI debugfs directory not found"
