@@ -164,9 +164,10 @@ present in `/proc/bus/input/devices` and EC RAM bytes `0xa0..0xa3` unchanged
 The GUI (`gui/ideapad-controls`) was exercised end-to-end under Xvfb with
 `xdotool`: clicking the Fn Lock switch changed `fn_lock` 1→0→1, selecting a
 profile in the power-mode combo changed `platform_profile` to `low-power`
-(`power-saver`), and selecting Standard in the charging-mode combo changed
-`charge_types` to `Fast [Standard] Long_Life`; everything was restored. The GUI
-calls the same verified paths.
+(`power-saver`), selecting Standard in the charging-mode combo changed
+`charge_types` to `Fast [Standard] Long_Life`, and clicking the advanced
+Always-on USB switch changed `AlwaysOnUsb` Enable→Disable→Enable; everything
+was restored. The GUI calls the same verified paths.
 
 ## Power profiles and EC thermal fields
 

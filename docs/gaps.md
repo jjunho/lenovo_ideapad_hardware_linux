@@ -115,13 +115,16 @@ tested write was restored.
 - `fn_lock` (with LED), `usb_charging`, `camera_power`: writes and readback
   verified (values restored).
 
-**Still only in sysfs / no UI**
+**GUI instead of GNOME Settings**
 
-- `fn_lock`, `usb_charging`, `camera_power` (root-only sysfs), fan telemetry,
-  and the ThinkLMI BIOS attributes have no GNOME Settings page.
-- Possible reconstruction: a small CLI or GNOME Quick Settings extension, plus
-  polkit/udev rules for the verified attributes. `thinklmi` already provides
-  the generic firmware-attributes interface for BIOS switches.
+- The project's GTK panel (`gui/ideapad-controls`) covers power mode, charge
+  mode, `fn_lock`, `usb_charging`, `camera_power`, four safe ThinkLMI switches
+  (`AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`, `HotkeyMode`) and
+  telemetry (battery health, EC fan, temperatures, BIOS/EC).
+- There is still no GNOME Settings page for these controls; the touchpad EC
+  toggle, the remaining ThinkLMI attributes and raw EC writes stay outside the
+  simple panel. `thinklmi` remains the generic firmware-attributes interface
+  for the full BIOS table.
 - `thinklmi` values are read; `lmi-set` writes were verified on all four
   allowlisted attributes (`AlwaysOnUsb`, `ChargeInBattery`, `FoolProofFnCtrl`,
   `HotkeyMode`): each toggled to the opposite value and restored with immediate
@@ -172,10 +175,11 @@ notes.
 
 - WMI1 GUIDs `98479A64…`, `6A4B54EF…`, `74F1EBB6…`, `7EEF04FF…`, `8ADB159E…`,
   `2651D9FD…`, `7364651A…` are Lenovo BIOS WMI methods `WMA1`…`WMA7` (same
-  `ITEM`/`VSEL` BIOS-setting table of ~38 entries). ThinkLMI covers the main
-  subset; unbound GUIDs are unused by Linux. Hidden ITEM entries include
-  FastBoot, ESATABoot, camera/microphone/Bluetooth/USBPort toggles, etc.;
-  exposing them would need a dedicated WMI driver and is optional.
+  `ITEM`/`VSEL` BIOS-setting table of 38 entries). See
+  [`wmi-bios.md`](wmi-bios.md) for the GUID map and full settings list.
+  ThinkLMI covers 19 attributes; the other entries (FastBoot, camera/microphone/
+  Bluetooth/USBPort toggles, etc.) are not exposed. Exposing them would need a
+  dedicated WMI driver and is optional.
 - WMI4 `C3A03776-51AC-49AA-AD0F-F2F7D62C3F3C` exposes battery maker/HwId/date
   (cosmetic; kernel battery sysfs already has model/manufacturer).
 - No missing hardware control was found behind these interfaces.
