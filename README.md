@@ -60,6 +60,30 @@ are optional SKU features. See `docs/references.md`.
 | Lenovo Vantage / PC Manager equivalents | sysfs, UPower/GNOME, thinklmi | No single app; vendor driver inventory in `docs/windows-drivers.md` |
 | Speakers / Dolby processing | snd_hda_codec_realtek (+ quirk for mic boost) | Flat vs Windows Dolby Access; no Linux tuning yet |
 
+## GUI (IdeaPad Controls)
+
+A small GTK4/libadwaita panel for the verified controls: power profile, battery
+charge mode, Fn Lock, USB charging, camera power, plus read-only fan,
+temperature and BIOS/EC telemetry.
+
+![IdeaPad Controls](docs/screenshot.png)
+
+Install user-level (no root):
+
+```sh
+bash scripts/install-gui.sh
+```
+
+Then launch **IdeaPad Controls** from the application menu or run
+`~/.local/bin/ideapad-controls`. Writes try direct sysfs access when the user
+has permission, otherwise they call the project root helper (install it once
+with `sudo bash scripts/install-root-helper.sh`). Touchpad EC toggle is
+intentionally not in the simple panel because enabling it requires reloading
+`ideapad_laptop` (which briefly drops Wi-Fi).
+
+Checks: `./gui/ideapad-controls --self-test` (no window) and
+`env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a ./gui/ideapad-controls --smoke-test`.
+
 ## Repository layout
 
 - [`docs/state.md`](docs/state.md) — verified baseline: hardware IDs, kernel
@@ -80,6 +104,9 @@ are optional SKU features. See `docs/references.md`.
   project-scoped root helper for ACPI/debugfs/sysfs investigation; see
   [`docs/state.md`](docs/state.md) for what it exposes. Review before running
   with sudo.
+- [`gui/ideapad-controls`](gui/ideapad-controls) — GTK4/libadwaita control panel;
+  [`scripts/install-gui.sh`](scripts/install-gui.sh) installs it for the current
+  user (desktop entry and icon included).
 
 ## Reading EC fan/thermal fields
 
